@@ -1,9 +1,10 @@
 // Background color and reading font. Loaded before the page is drawn, so both are right from the start.
 const BACKGROUNDS = [
   ["Green", "#185c4c"], ["Blue", "#1c4468"], ["Plum", "#4d315a"], ["Burgundy", "#652a37"],
-  ["Charcoal", "#34393b"], ["Black", "#101112"], ["Paper", "#f4ecd9"], ["White", "#ffffff"],
+  ["Charcoal", "#34393b"], ["Black", "#101112"],
+  ["Paper", "#f4ecd9"], ["White", "#ffffff"], ["Mint", "#dcefe5"], ["Sky", "#dfebf6"], ["Lilac", "#ebe3f3"], ["Blush", "#f7e4e2"],
 ];
-const DEFAULT_BACKGROUND = "#185c4c";
+const DEFAULT_BACKGROUND = "#185c4c", DEFAULT_LIGHT = "#f4ecd9";
 
 const channels = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const toHex = rgb => "#" + rgb.map(c => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, "0")).join("");
@@ -12,9 +13,11 @@ const luminance = hex => channels(hex).map(c => (c /= 255) <= 0.04045 ? c / 12.9
   .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
+const isDark = color => luminance(color) < 0.3;
+
 /** Every color on the page, worked out from the background so that text stays readable on it. */
 function themeFor(color) {
-  const dark = luminance(color) < 0.3, ink = dark ? "#fbf8ee" : mix(color, "#0c1210", 0.93);
+  const dark = isDark(color), ink = dark ? "#fbf8ee" : mix(color, "#0c1210", 0.93);
   let top = color;
   // Mid-tones are too close to any text color, so they shift just far enough to read comfortably.
   while (contrast(top, ink) < 7) top = mix(top, dark ? "#000000" : "#ffffff", 0.04);
@@ -33,15 +36,18 @@ function themeFor(color) {
 function setBackground(color) {
   const { dark, ...colors } = themeFor(color), root = document.documentElement;
   for (const [name, value] of Object.entries(colors)) root.style.setProperty("--" + name, value);
+  root.dataset.mode = dark ? "dark" : "light";
   root.style.colorScheme = dark ? "dark" : "light";
   // The Mac app reads this to color its title bar.
   document.querySelector('meta[name="theme-color"]').content = colors.top;
 }
 
-function savedBackground() {
-  const saved = localStorage.background;
-  return /^#[0-9a-f]{6}$/.test(saved) ? saved : DEFAULT_BACKGROUND;
-}
+const validColor = (saved, otherwise) => /^#[0-9a-f]{6}$/.test(saved) ? saved : otherwise;
+const savedBackground = () => validColor(localStorage.background, DEFAULT_BACKGROUND);
+// Light and dark mode each keep their own color, so switching back and forth returns to the one chosen.
+const rememberForMode = color => localStorage[isDark(color) ? "darkBackground" : "lightBackground"] = color;
+const otherModeBackground = () => isDark(savedBackground())
+  ? validColor(localStorage.lightBackground, DEFAULT_LIGHT) : validColor(localStorage.darkBackground, DEFAULT_BACKGROUND);
 setBackground(savedBackground());
 
 // Name, font, size, style and weight. Sizes differ so that they all look about equally large. Josefin Sans,

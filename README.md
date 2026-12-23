@@ -9,7 +9,7 @@ your text is never sent anywhere, and nothing is filtered or censored.
 - 26 natural voices, American and British
 - Highlights each sentence as it's read, and remembers your place
 - Lets you fix how names are pronounced
-- Lets you choose the background color and reading font
+- Has light and dark modes, and lets you choose the background color and reading font
 
 BOS Reader is in beta, so expect some rough edges. If something goes wrong, please
 [open an issue](https://github.com/6H0P/bos-reader/issues).
@@ -35,6 +35,7 @@ After the voice download, BOS Reader works offline.
 - Paste text, or click **Open a file** and choose an EPUB or text file. Books with copy protection won't open.
 - Click any sentence to start reading from there. Space plays and pauses; the left and right arrows skip a sentence.
 - For faster speeds, click **Prepare whole chapter** first so the voice can get ahead of you.
+- Click the sun and moon switch at the top right to change between light and dark. Each keeps the color you chose for it.
 - Click the gear, or press ⌘, (Command-comma), to change the background color or font.
 - If a name sounds wrong, select it, click **Pronunciation**, and spell it the way it sounds.
 

@@ -474,24 +474,38 @@ function chooseBackground(color) {
   localStorage.background = color;
   setBackground(color);
   showBackgrounds();
+  showMode();
 }
+function showMode() {
+  const dark = isDark(savedBackground());
+  for (const b of document.querySelectorAll(".mode")) {
+    b.setAttribute("aria-checked", dark);
+    b.title = dark ? "Switch to light mode" : "Switch to dark mode";
+  }
+}
+for (const b of document.querySelectorAll(".mode")) b.onclick = () => {
+  rememberForMode(savedBackground());
+  chooseBackground(otherModeBackground());
+};
+showMode();
 function showBackgrounds() {
   const chosen = savedBackground();
-  for (const b of $("backgrounds").children) b.setAttribute("aria-pressed", b.dataset.color === chosen);
+  for (const b of document.querySelectorAll(".backgrounds button")) b.setAttribute("aria-pressed", b.dataset.color === chosen);
   $("own").value = chosen;
   $("own-color").classList.toggle("chosen", !BACKGROUNDS.some(b => b[1] === chosen));
 }
-$("backgrounds").append(...BACKGROUNDS.map(([name, color]) => {
+for (const [name, color] of BACKGROUNDS) {
   const b = document.createElement("button"), swatch = document.createElement("span");
   b.type = "button";
   b.dataset.color = color;
   swatch.className = "swatch";
   swatch.style.background = color;
   b.append(swatch, name);
-  b.onclick = () => chooseBackground(color);
-  return b;
-}));
+  b.onclick = () => { rememberForMode(color); chooseBackground(color); };
+  $(isDark(color) ? "dark-backgrounds" : "light-backgrounds").append(b);
+}
 $("own").oninput = () => chooseBackground($("own").value);
+$("own").onchange = () => rememberForMode($("own").value);
 for (const style of ["Serif", "Sans-serif"]) {
   const group = document.createElement("optgroup");
   group.label = style;

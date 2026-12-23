@@ -30,10 +30,10 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 820),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = appName
-        // The page's green runs up under the title bar.
-        window.appearance = NSAppearance(named: .darkAqua)
+        // The page's color runs up under the title bar. It starts as it was last time, so light mode doesn't open dark.
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = NSColor(srgbRed: 0x18 / 255, green: 0x5C / 255, blue: 0x4C / 255, alpha: 1)
+        let last = UserDefaults.standard.array(forKey: "pageColor") as? [Double] ?? []
+        paint(last.count == 3 ? last : [0x18 / 255, 0x5C / 255, 0x4C / 255])
         window.minSize = NSSize(width: 420, height: 480)
         window.isReleasedWhenClosed = false
         let content = window.contentView!
@@ -56,13 +56,18 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         }
         colorWatch = web.observe(\.themeColor) { [weak self] web, _ in
             guard let color = web.themeColor?.usingColorSpace(.sRGB) else { return }
-            let light = 0.299 * color.redComponent + 0.587 * color.greenComponent + 0.114 * color.blueComponent
-            self?.window.backgroundColor = color
-            self?.window.appearance = NSAppearance(named: light > 0.55 ? .aqua : .darkAqua)
+            let rgb = [color.redComponent, color.greenComponent, color.blueComponent].map(Double.init)
+            self?.paint(rgb)
+            UserDefaults.standard.set(rgb, forKey: "pageColor")
         }
         // Keep reading and preparing chapters at full speed while other windows are in front.
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Reading aloud")
         start()
+    }
+
+    func paint(_ rgb: [Double]) {
+        window.backgroundColor = NSColor(srgbRed: rgb[0], green: rgb[1], blue: rgb[2], alpha: 1)
+        window.appearance = NSAppearance(named: 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] > 0.55 ? .aqua : .darkAqua)
     }
 
     func start() {
