@@ -111,11 +111,9 @@
     <div id="backgrounds"></div>
     <label id="own-color"><input type="color" id="own"> Choose your own</label>
   </fieldset>
-  <fieldset>
-    <legend>Reading font</legend>
-    <div id="fonts"></div>
-  </fieldset>
-  <button id="prefs-close">Close</button>
+  <label id="font-choice">Reading font <select id="font"></select></label>
+  <button id="prefs-close" title="Close" aria-label="Close">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 </dialog>
 <div id="notice" role="status" hidden></div>
 <audio id="audio"></audio>

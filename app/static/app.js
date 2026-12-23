@@ -486,28 +486,26 @@ $("backgrounds").append(...BACKGROUNDS.map(([name, color]) => {
   return b;
 }));
 $("own").oninput = () => chooseBackground($("own").value);
-
-function showFonts() {
-  const chosen = savedFont()[0];
-  for (const b of $("fonts").children) b.setAttribute("aria-pressed", b.textContent === chosen);
-}
-$("fonts").append(...FONTS.map(font => {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.textContent = font[0];
-  b.style.fontFamily = font[1];
-  b.onclick = () => {
-    localStorage.font = font[0];
-    setFont(font);
-    showFonts();
-    if (doc && following) follow();  // the lines have moved
-  };
-  return b;
+$("font").append(...FONTS.map(([name, family]) => {
+  const option = new Option(name);
+  option.style.fontFamily = family;
+  return option;
 }));
+function showFont() {
+  $("font").value = savedFont()[0];
+  $("font").style.fontFamily = savedFont()[1];
+}
+$("font").onchange = () => {
+  localStorage.font = $("font").value;
+  setFont(savedFont());
+  showFont();
+  if (doc && following) follow();  // the lines have moved
+};
+
 function openPreferences() {
   if ($("prefs").open || $("names").open) return;
   showBackgrounds();
-  showFonts();
+  showFont();
   $("prefs").showModal();
 }
 for (const b of document.querySelectorAll(".prefs-open")) b.onclick = openPreferences;

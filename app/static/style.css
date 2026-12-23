@@ -90,7 +90,7 @@ dialog h2 { margin: 0 0 8px; }
 #prefs legend { padding: 0; margin-bottom: 10px; }
 #backgrounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 #backgrounds button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 8px; font-size: 14px; }
-#backgrounds [aria-pressed="true"], #fonts [aria-pressed="true"], #own-color.chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#backgrounds [aria-pressed="true"], #own-color.chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .swatch { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); }
 #own-color { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line);
   border-radius: 8px; background: var(--panel); cursor: pointer; }
@@ -104,5 +104,11 @@ footer::before { bottom: 100%; height: 110px; -webkit-mask-image: linear-gradien
 #follow { z-index: 1; }
 .prefs-open { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; background: none; border-color: transparent; }
 .prefs-open:hover { background: var(--panel); border-color: var(--line); }
-#fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-#fonts button { padding: 10px 8px; }
+#font-choice { display: block; }
+#font { display: block; width: 100%; margin-top: 10px; }
+#prefs { position: fixed; }
+#prefs-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  background: none; border-color: transparent; }
+#prefs-close:hover { background: var(--panel); border-color: var(--line); }
+/* Always charcoal, so color choices can be judged against the same neutral panel. */
+#prefs { --bg: #25282a; --panel: #171a1b; --ink: #f6f5f1; --soft: #d3d5d3; --line: #5c6366; --accent: #f6f5f1; color-scheme: dark; }
