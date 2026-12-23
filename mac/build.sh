@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Builds "BOS Reader.app" and a disk image to share, with Python and both voice engines inside.
-# The Qwen model (3 GB) is downloaded by the app on first use. To put it inside instead: mac/build.sh --with-voices
+# Builds "BOS Reader.app" and a disk image to share, with Python and the voice software inside.
+# The voice model (3 GB) is downloaded by the app on first use. To put it inside instead: mac/build.sh --with-voices
 # Every build goes in a new folder under dist/. Nothing is ever deleted; clear out old builds by hand.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,8 +12,6 @@ skip=(--exclude __pycache__ --exclude '_virtualenv.*' --exclude .DS_Store)
 rsync -a $skip --exclude /include --exclude /share --exclude /lib/python3.12/test --exclude /lib/libpython3.12.dylib "$PY/" "$RES/python/" &
 rsync -a $skip --exclude /pytest --exclude /_pytest .venv/lib/python3.12/site-packages/ "$RES/packages/" &
 rsync -a $skip --exclude /qwen/.venv app qwen "$RES/reader/" &
-# -c shares disk blocks with the original instead of duplicating them
-cp -c models/kokoro-v1.0.onnx models/voices-v1.0.bin "$RES/reader/models/"
 [[ "${1:-}" == --with-voices ]] && rsync -a --exclude '.*' models/qwen/ "$RES/reader/models/qwen/"
 wait
 # Versions that run on macOS 15 and later, not just on the system this Mac has.
@@ -21,7 +19,9 @@ export MACOSX_DEPLOYMENT_TARGET=15.0
 uv export -q --project qwen --frozen --no-emit-project -o "$WORK/requirements.txt" > /dev/null
 uv pip install -q --python "$PY/bin/python3.12" --python-platform aarch64-apple-darwin --only-binary :all: \
   --target "$WORK/qwen-packages" -r "$WORK/requirements.txt"
-rsync -a $skip --exclude /bin --exclude /.lock "$WORK/qwen-packages/" "$RES/qwen-packages/"
+# Leave out what speaking never uses. After updating mlx-audio, try every voice in the built app.
+unused=(scipy mistral_common pycountry hf_xet kernels pygments tiktoken)
+rsync -a $skip --exclude /bin --exclude /.lock --exclude tests --exclude /mlx/include $(printf -- '--exclude /%s --exclude /%s-*.dist-info ' $(for u in $unused; do echo $u $u; done)) "$WORK/qwen-packages/" "$RES/qwen-packages/"
 # Don't ship details of the Mac this was built on.
 sed -i '' "s|$HOME|/usr/local|g" "$RES"/python/lib/python3.12/_sysconfigdata*.py
 "$RES/python/bin/python3.12" -m compileall -q -j 4 -s "$RES" --invalidation-mode unchecked-hash \
@@ -40,7 +40,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleName</key><string>BOS Reader</string><key>CFBundleDisplayName</key><string>BOS Reader</string>
 <key>CFBundleExecutable</key><string>BOS Reader</string><key>CFBundleIdentifier</key><string>local.bos-reader</string>
 <key>CFBundleIconFile</key><string>Reader</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.2.4</string><key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>0.3.0</string><key>CFBundleVersion</key><string>8</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string><key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.books</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>

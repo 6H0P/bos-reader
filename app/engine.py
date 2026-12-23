@@ -1,4 +1,4 @@
-"""Voice engines. To add another, implement `voices` and `synthesize` and swap it in main.py."""
+"""The voice engine. To use another, implement `voices` and `synthesize` and swap it in main.py."""
 import base64
 import json
 import os
@@ -16,42 +16,6 @@ class Engine(Protocol):
 
     def voices(self) -> list[dict]: ...
     def synthesize(self, text: str, voice: str) -> np.ndarray: ...
-
-
-class KokoroEngine:
-    name = "kokoro-v1.0"
-    sample_rate = 24000
-    _GROUPS = {"af": "Kokoro (fast): American women", "am": "Kokoro (fast): American men",
-               "bf": "Kokoro (fast): British women", "bm": "Kokoro (fast): British men"}
-
-    def __init__(self, model_dir):
-        self._dir = model_dir
-        self._model = None
-        self._lock = threading.Lock()
-
-    def load(self):
-        with self._lock:
-            if self._model is None:
-                from kokoro_onnx import Kokoro
-                self._model = Kokoro(str(self._dir / "kokoro-v1.0.onnx"),
-                                     str(self._dir / "voices-v1.0.bin"))
-            return self._model
-
-    def voices(self):
-        return [{"id": v, "name": v[3:].title(), "group": self._GROUPS[v[:2]]}
-                for v in self.load().get_voices() if v[:2] in self._GROUPS]
-
-    def synthesize(self, text, voice):
-        lang = "en-gb" if voice.startswith("b") else "en-us"
-        model = self.load()
-        if "\u27e6" not in text:
-            return model.create(text, voice=voice, lang=lang)[0]
-        # Text in \u27e6...\u27e7 is already phonetic. Convert the rest and join them up.
-        parts = [p if i % 2 else (model.tokenizer.phonemize(p, lang) if re.search(r"\w", p) else p)
-                 for i, p in enumerate(re.split(r"[\u27e6\u27e7]", text))]
-        phonemes = re.sub(r"\s+", " ", " ".join(parts)).strip()
-        phonemes = re.sub(r"\s+([,.;:!?\u201d)])", r"\1", phonemes)
-        return model.create(phonemes, voice=voice, lang=lang, is_phonemes=True)[0]
 
 
 class QwenEngine:
@@ -143,32 +107,3 @@ def ipa_to_letters(ipa):
             out += ipa[i] if ipa[i].isascii() and (ipa[i].isalpha() or ipa[i] in " -") else ""
             i += 1
     return out
-
-
-class Engines:
-    """Several engines behind one voice list."""
-    sample_rate = 24000
-
-    def __init__(self, *engines):
-        self._engines = engines
-
-    def _for(self, voice):
-        return next(e for e in self._engines if any(v["id"] == voice for v in e.voices()))
-
-    def voices(self):
-        return [v for e in self._engines for v in e.voices()]
-
-    def name_for(self, voice):
-        return self._for(voice).name
-
-    def synthesize(self, text, voice):
-        return self._for(voice).synthesize(text, voice)
-
-    def respell(self, say, voice):
-        engine = self._for(voice)
-        return engine.respell(say) if hasattr(engine, "respell") else say
-
-    def close(self):
-        for e in self._engines:
-            if hasattr(e, "close"):
-                e.close()

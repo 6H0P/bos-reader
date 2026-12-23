@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import epub
-from .engine import Engines, KokoroEngine, QwenEngine
+from .engine import QwenEngine
 from .library import Library
 from .model_download import ModelDownload
 from .speech import Speech
@@ -62,10 +62,10 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
     guard = [Depends(from_our_page)]
 
-    def entries_for(voice):
+    def entries_for_speech():
         entries = library.pronunciations()
         respell = getattr(engine, "respell", None)
-        return [{**e, "say": respell(e["say"], voice)} for e in entries] if respell else entries
+        return [{**e, "say": respell(e["say"])} for e in entries] if respell else entries
 
     def check_voice(voice):
         if voice not in {v["id"] for v in engine.voices()}:
@@ -164,7 +164,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         s = await run_in_threadpool(library.sentence, doc, idx)
         if not s:
             raise HTTPException(404, "No such sentence.")
-        entries = await run_in_threadpool(entries_for, voice)
+        entries = await run_in_threadpool(entries_for_speech)
         spoken = pronounce(for_speech(s["text"]), entries)
         done = await clip(request, spoken, voice, bool(s["ends_para"]))
         return Response(status_code=204) if prepare and done.status_code == 200 else done
@@ -173,7 +173,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
     def ready(doc: str, idx: int, voice: str):
         """Which sentences of a chapter already have audio in this voice."""
         check_voice(voice)
-        entries = entries_for(voice)
+        entries = entries_for_speech()
         return [s["idx"] for s in library.chapter(doc, idx)
                 if speech.ready(pronounce(for_speech(s["text"]), entries), voice, bool(s["ends_para"]))]
 
@@ -201,7 +201,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         await run_in_threadpool(check_voice, voice)
         word, say = clean(word), clean(say)
         if say and hasattr(engine, "respell"):
-            say = engine.respell(say, voice)
+            say = engine.respell(say)
         entries = [{"word": word, "say": say}] if say else []
         return await clip(request, pronounce(for_speech(word), entries), voice, False)
 
@@ -232,12 +232,10 @@ def main():
     import uvicorn
     in_app = os.environ.get("READER_IN_APP") == "1"
     path = lambda name, default: Path(os.environ.get(name) or default)
-    kokoro = KokoroEngine(ROOT / "models")
-    threading.Thread(target=kokoro.load, daemon=True).start()
     model = ModelDownload(ROOT / "qwen/model.json", path("READER_QWEN_MODEL", ROOT / "models/qwen"))
     qwen = QwenEngine(ROOT / "qwen", model, path("READER_QWEN_PYTHON", ROOT / "qwen/.venv/bin/python"),
                       os.environ.get("READER_QWEN_PACKAGES"))
-    app = create_app(Engines(qwen, kokoro), path("READER_DATA", ROOT / "data"), model if qwen.supported else None)
+    app = create_app(qwen, path("READER_DATA", ROOT / "data"), model if qwen.supported else None)
     sock = listen(int(os.environ.get("PORT", 8765)), in_app)
     if in_app:
         threading.Thread(target=quit_with_parent, daemon=True).start()

@@ -6,7 +6,7 @@ A Mac app that reads your books and articles aloud in natural voices. Everything
 your text is never sent anywhere, and nothing is filtered or censored.
 
 - Reads EPUB books, text files, and anything you paste in
-- 26 natural voices, British and American, plus 28 simpler, faster ones
+- 26 natural voices, American and British
 - Highlights each sentence as it's read, and remembers your place
 - Lets you fix how names are pronounced
 - Lets you choose the background color and reading font
@@ -25,8 +25,8 @@ You need a Mac with Apple silicon (M1 or newer), macOS 15 or later, and about 6 
    paid Apple developer account. Click **Done**.
 4. Go to **System Settings > Privacy & Security**, scroll down, and click **Open Anyway** next to BOS Reader.
    You only do this once.
-5. In the app, click **Download voices** to get the natural voices (3.1 GB, once). You can use the simpler
-   voices while you wait.
+5. In the app, click **Download voices** (3.1 GB, once). You can add books while you wait, and listen as soon as
+   it's done.
 
 After the voice download, BOS Reader works offline.
 
@@ -49,12 +49,11 @@ The app is a small local web server (Python) in a native window (Swift).
 - `qwen/`: the Qwen worker process, its reference voices, and `model.json`, the pinned model files and their checksums.
 - `mac/`: the window, the icon, and `build.sh`, which makes the app and disk image in a new folder under `dist/`.
 
-To set it up you need [uv](https://docs.astral.sh/uv/) and the Xcode command line tools. Put `kokoro-v1.0.onnx` and
-`voices-v1.0.bin` from the [kokoro-onnx releases](https://github.com/thewh1teagle/kokoro-onnx/releases) in `models/`, then:
+To set it up you need [uv](https://docs.astral.sh/uv/) and the Xcode command line tools. Then:
 
 ```bash
 uv sync && uv sync --project qwen
-uv run python -m app.main   # http://localhost:8765
+uv run python -m app.main   # http://localhost:8765, then click Download voices
 uv run pytest
 mac/build.sh
 ```

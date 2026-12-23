@@ -82,8 +82,8 @@ def test_prepare_reports_what_is_ready(ctx):
     assert c.get(ready).json() == [1]
     assert c.get(f"/api/docs/{id}/chapters/0/ready?voice=nope").status_code == 404
 
-def test_each_engine_gets_its_own_spelling():
-    from app.engine import Engines, QwenEngine
+def test_voices_wait_for_the_model_and_get_spellings():
+    from app.engine import QwenEngine
     from pathlib import Path
     class Model:
         here = False
@@ -93,11 +93,8 @@ def test_each_engine_gets_its_own_spelling():
     q._all = {"q": {"id": "q", "name": "Q", "group": "G"}}
     assert q.voices() == []
     model.here = True
-    both = Engines(q, FakeEngine())
-    assert [v["id"] for v in both.voices()] == ["q", "v"]
-    assert both.respell("/blˈɛz/", "q") == "blehz" and both.respell("/blˈɛz/", "v") == "/blˈɛz/"
-    assert both.respell("pass-KAL", "q") == "pass-kal" and both.respell("NASA", "q") == "NASA"
-    assert both.name_for("q") != both.name_for("v")
+    assert [v["id"] for v in q.voices()] == ["q"]
+    assert q.respell("/blˈɛz/") == "blehz" and q.respell("pass-KAL") == "pass-kal" and q.respell("NASA") == "NASA"
 
 def test_old_starter_names_are_respelled(tmp_path):
     import sqlite3
@@ -152,3 +149,12 @@ def test_page_files_are_never_stale(tmp_path):
             res = c.get(path)
             assert res.headers["cache-control"] == "no-cache"
             assert c.get(path, headers={"If-None-Match": res.headers["etag"]}).status_code == 304
+
+
+def test_without_voices_the_library_still_works(tmp_path):
+    class Silent(FakeEngine):
+        def voices(self): return []
+    c = TestClient(create_app(Silent(), tmp_path), base_url="http://localhost", headers={"X-Reader": "1"})
+    id = c.post("/api/docs/text", json={"title": "", "text": "Hello there."}).json()["id"]
+    assert c.get("/api/voices").json() == [] and c.get(f"/api/docs/{id}").status_code == 200
+    assert c.get(f"/api/docs/{id}/audio/0?voice=q_alistair").status_code == 404

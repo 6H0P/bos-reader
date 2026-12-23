@@ -219,6 +219,7 @@ async function prepareAhead(t = turn) {
 }
 
 async function loadReady(signal) {
+  if (!$("voice").value) return;
   const id = doc.id, c = chapter, v = $("voice").value;
   const found = await api(`/docs/${id}/chapters/${c}/ready?voice=${encodeURIComponent(v)}`, { signal }).catch(e => {
     if (e.name === "AbortError") throw e;
@@ -245,6 +246,7 @@ function showReady() {
   $("prepare").textContent = whole ? "Stop preparing" : "Prepare whole chapter";
 }
 $("prepare").onclick = () => {
+  if (voiceless()) return;
   whole = !whole;
   if (whole || playing) prepareAhead();
   else { ahead?.abort(); }
@@ -339,6 +341,7 @@ function stop() { audio.pause(); if (!whole) ahead?.abort(); setPlaying(false); 
 function toggle() {
   if (!doc) return;
   if (playing) return stop();
+  if (voiceless()) return;
   sampler.pause();
   setPlaying(true);
   follow();
@@ -395,7 +398,9 @@ $("speed").onchange = () => {
   audio.playbackRate = audio.defaultPlaybackRate = +$("speed").value;
   showProgress();
 };
+$("voice-open").onclick = e => { if (voiceless()) e.preventDefault(); };
 $("sample").onclick = () => {
+  if (voiceless()) return;
   stop();
   sampler.src = `/api/voices/${encodeURIComponent($("voice").value)}/sample`;
   sampler.play().catch(e => { if (e.name !== "AbortError") notice("Couldn't play the sample. Try again."); });
@@ -403,6 +408,7 @@ $("sample").onclick = () => {
 
 // ---------- pronunciation ----------
 function hear(word, say) {
+  if (!$("voice").value) return $("names-note").textContent = "Download the voices first, then you can listen.";
   stop();
   const q = new URLSearchParams({ word, say, voice: $("voice").value });
   sampler.src = "/api/pronunciations/preview?" + q;
@@ -525,6 +531,17 @@ addEventListener("keydown", e => {
 });
 
 // ---------- first-run voice download ----------
+/** Says what to do when there's nothing to read with yet. */
+function voiceless() {
+  if ($("voice").value) return false;
+  if (downloading) notice("The voices are still downloading. You can listen as soon as they're ready.");
+  else {
+    location.hash = "";
+    notice("Download the voices first, then you can listen.");
+  }
+  return true;
+}
+let downloading = false;
 const gb = n => (n / 1e9).toFixed(1);
 let downloadTimer;
 async function checkDownload() {
@@ -535,14 +552,14 @@ function showDownload(d) {
   const waiting = !$("get-voices").hidden;
   $("get-voices").hidden = d.state === "ready" || d.state === "unavailable";
   if (d.state === "ready" && waiting) {
-    fillVoices().then(() => notice("The natural voices are ready."), e => notice(e.message));
+    fillVoices().then(() => { if (doc) loadReady(); notice("The voices are ready."); }, e => notice(e.message));
   }
   if ($("get-voices").hidden) return;
-  const working = d.state === "working", started = d.done > 0;
-  $("get-voices-text").textContent = working ? `Downloading: ${gb(d.done)} of ${gb(d.total)} GB. You can keep using the app.`
+  const working = downloading = d.state === "working", started = d.done > 0;
+  $("get-voices-text").textContent = working ? `Downloading: ${gb(d.done)} of ${gb(d.total)} GB. You can add books while you wait.`
     : d.error ? d.error
     : started ? `Paused at ${gb(d.done)} of ${gb(d.total)} GB.`
-    : `26 natural voices, British and American. It's a one-time download of ${gb(d.total)} GB from Hugging Face, and then they work offline. Until then you can use the simpler voices.`;
+    : `BOS Reader needs its voices before it can read aloud. It's a one-time download of ${gb(d.total)} GB from Hugging Face with 26 voices, American and British, and then everything works offline.`;
   $("get-voices-bar").hidden = !working && !started;
   $("get-voices-bar").max = d.total;
   $("get-voices-bar").value = d.done;
@@ -557,21 +574,13 @@ function showDownload(d) {
 async function fillVoices() {
   const voices = await api("/voices");
   $("voice").replaceChildren(...voices.map(v => new Option(v.name, v.id)));
-  for (const id of [localStorage.readerVoice, "q_alistair", "bf_emma"]) {
+  for (const id of [localStorage.readerVoice, "q_alistair"]) {
     if (id) $("voice").value = id;
     if (id && $("voice").value === id) break;
   }
   if (!$("voice").value) $("voice").selectedIndex = 0;
 
-  const natural = voices.filter(v => !v.group.includes(":")), simple = voices.filter(v => v.group.includes(":"));
-  $("voices").replaceChildren();
-  if (natural.length) $("voices").append(voiceColumns(natural));
-  if (simple.length) {
-    const more = document.createElement("details"), title = document.createElement("summary");
-    title.textContent = "Simpler, faster voices";
-    more.append(title, voiceColumns(simple));
-    $("voices").append(more);
-  }
+  $("voices").replaceChildren(voiceColumns(voices));
   showVoice();
 }
 
@@ -579,7 +588,7 @@ async function fillVoices() {
 function voiceColumns(voices) {
   const grid = document.createElement("div"), columns = {};
   grid.className = "voice-columns";
-  for (const v of voices) (columns[v.group.split(": ").pop()] ||= []).push(v);
+  for (const v of voices) (columns[v.group] ||= []).push(v);
   for (const heading of Object.keys(columns).sort()) {
     const column = document.createElement("div"), h = document.createElement("h3");
     column.setAttribute("role", "group");
@@ -603,14 +612,12 @@ function voiceColumns(voices) {
 }
 
 function showVoice() {
-  $("voice-open").textContent = $("voice").selectedOptions[0]?.text ?? "";
+  $("voice-open").textContent = $("voice").selectedOptions[0]?.text ?? "None yet";
   for (const b of $("voices").querySelectorAll("[data-voice]")) b.setAttribute("aria-pressed", b.dataset.voice === $("voice").value);
 }
 
 $("voices").addEventListener("beforetoggle", e => {
   if (e.newState !== "open") return;
-  const chosen = $("voices").querySelector('[aria-pressed="true"]'), more = $("voices").querySelector("details");
-  if (more) more.open = more.contains(chosen);
   $("voices").style.bottom = document.querySelector("footer").offsetHeight + 10 + "px";
   $("voices").style.maxHeight = innerHeight - document.querySelector("footer").offsetHeight - 24 + "px";
 });

@@ -125,7 +125,4 @@ footer::before { bottom: 100%; height: 110px; -webkit-mask-image: linear-gradien
 .voice-columns button { display: block; width: 100%; padding: 5px 10px; text-align: left; background: none; border-color: transparent; }
 .voice-columns button:hover { border-color: var(--line); }
 .voice-columns [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-#voices details { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-#voices summary { padding: 4px 10px; cursor: pointer; border-radius: 8px; }
-#voices summary + .voice-columns { margin-top: 12px; }
 @media (max-width: 560px) { .voice-columns { grid-template-columns: repeat(2, 1fr); } }

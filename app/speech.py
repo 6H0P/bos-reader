@@ -16,12 +16,8 @@ class Speech:
         self.dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
 
-    def _engine_name(self, voice):
-        find = getattr(self.engine, "name_for", None)
-        return find(voice) if find else self.engine.name
-
     def _path(self, spoken, voice, ends_para):
-        key = "\0".join([self._engine_name(voice), voice, str(int(ends_para)), spoken])
+        key = "\0".join([self.engine.name, voice, str(int(ends_para)), spoken])
         return self.dir / (hashlib.sha256(key.encode()).hexdigest() + ".wav")
 
     def ready(self, spoken, voice, ends_para):
