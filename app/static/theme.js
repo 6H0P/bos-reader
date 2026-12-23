@@ -1,4 +1,4 @@
-// The background color. Loaded before the page is drawn, so the right color is there from the start.
+// Background color and reading font. Loaded before the page is drawn, so both are right from the start.
 const BACKGROUNDS = [
   ["Green", "#185c4c"], ["Blue", "#1c4468"], ["Plum", "#4d315a"], ["Burgundy", "#652a37"],
   ["Charcoal", "#34393b"], ["Black", "#101112"], ["Paper", "#f4ecd9"], ["White", "#ffffff"],
@@ -43,3 +43,17 @@ function savedBackground() {
   return /^#[0-9a-f]{6}$/.test(saved) ? saved : DEFAULT_BACKGROUND;
 }
 setBackground(savedBackground());
+
+// Fonts that come with macOS. Sizes differ so that they all look about equally large.
+const FONTS = [
+  ["Charter", "Charter, Georgia, serif", 19], ["Georgia", "Georgia, serif", 18.5],
+  ["Iowan Old Style", '"Iowan Old Style", Georgia, serif', 19.5], ["Palatino", "Palatino, Georgia, serif", 19.5],
+  ["New York", 'ui-serif, "New York", Georgia, serif', 19], ["Baskerville", "Baskerville, Georgia, serif", 21.5],
+  ["San Francisco", "system-ui, sans-serif", 18], ["Avenir Next", '"Avenir Next", system-ui, sans-serif', 18.5],
+  ["Verdana", "Verdana, sans-serif", 17],
+];
+const savedFont = () => FONTS.find(f => f[0] === localStorage.font) || FONTS[0];
+function setFont([, family, size]) {
+  document.documentElement.style.setProperty("--reading-font", `${size}px/1.7 ${family}`);
+}
+setFont(savedFont());
