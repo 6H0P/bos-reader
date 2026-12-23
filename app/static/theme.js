@@ -1,0 +1,45 @@
+// The background color. Loaded before the page is drawn, so the right color is there from the start.
+const BACKGROUNDS = [
+  ["Green", "#185c4c"], ["Blue", "#1c4468"], ["Plum", "#4d315a"], ["Burgundy", "#652a37"],
+  ["Charcoal", "#34393b"], ["Black", "#101112"], ["Paper", "#f4ecd9"], ["White", "#ffffff"],
+];
+const DEFAULT_BACKGROUND = "#185c4c";
+
+const channels = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const toHex = rgb => "#" + rgb.map(c => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, "0")).join("");
+const mix = (a, b, share) => { const x = channels(a), y = channels(b); return toHex(x.map((c, i) => c + (y[i] - c) * share)); };
+const luminance = hex => channels(hex).map(c => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+/** Every color on the page, worked out from the background so that text stays readable on it. */
+function themeFor(color) {
+  const dark = luminance(color) < 0.3, ink = dark ? "#fbf8ee" : mix(color, "#0c1210", 0.93);
+  let top = color;
+  // Mid-tones are too close to any text color, so they shift just far enough to read comfortably.
+  while (contrast(top, ink) < 7) top = mix(top, dark ? "#000000" : "#ffffff", 0.04);
+  if (color === DEFAULT_BACKGROUND) return { dark, top, bg: "#0a3027", panel: "#06211a", ink, soft: "#dcebe2", line: "#3f8271", accent: "#f7f2e4", "on-accent": "#0e4438", mark: "#256f5c" };
+  if (dark) {
+    let mark = mix(top, "#ffffff", 0.2);
+    while (contrast(mark, ink) < 4.5) mark = mix(mark, "#000000", 0.05);
+    return { dark, top, bg: mix(top, "#000000", 0.5), panel: mix(top, "#000000", 0.66), ink, soft: mix(ink, top, 0.15),
+      line: mix(top, "#ffffff", 0.28), accent: "#f7f2e4", "on-accent": mix(top, "#000000", 0.4), mark };
+  }
+  const deep = mix(color, "#12352c", 0.85);
+  return { dark, top, bg: mix(top, "#8a8268", 0.12), panel: mix(top, "#ffffff", 0.65), ink, soft: mix(ink, top, 0.2),
+    line: mix(top, "#4a4536", 0.3), accent: deep, "on-accent": "#ffffff", mark: mix(top, "#d69a2d", 0.36) };
+}
+
+function setBackground(color) {
+  const { dark, ...colors } = themeFor(color), root = document.documentElement;
+  for (const [name, value] of Object.entries(colors)) root.style.setProperty("--" + name, value);
+  root.style.colorScheme = dark ? "dark" : "light";
+  // The Mac app reads this to color its title bar.
+  document.querySelector('meta[name="theme-color"]').content = colors.top;
+}
+
+function savedBackground() {
+  const saved = localStorage.background;
+  return /^#[0-9a-f]{6}$/.test(saved) ? saved : DEFAULT_BACKGROUND;
+}
+setBackground(savedBackground());

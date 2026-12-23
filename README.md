@@ -56,6 +56,6 @@ mac/build.sh
 
 The server only accepts connections from the Mac it runs on.
 
-## Licence
+## License
 
 GPL 3.0. See [NOTICES.md](NOTICES.md) for the voices, models and packages it builds on.

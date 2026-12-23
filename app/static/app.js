@@ -143,11 +143,12 @@ async function showChapter(idx, t) {
   ready = new Set();
   loadReady();
   $("chapters").value = idx;
+  cancelAnimationFrame(easing);
   scrollTo(0, 0);
   return true;
 }
 
-async function goTo(i, play) {
+async function goTo(i, play, steer = true) {
   if (!doc || i < 0 || i >= doc.sentences) return;
   const t = ++turn;
   ahead?.abort();
@@ -155,8 +156,14 @@ async function goTo(i, play) {
   cur = i;
   setPlaying(play);
   const wanted = chapterOf(i);
-  if (wanted !== chapter && !await showChapter(wanted, t)) return;
+  if (wanted !== chapter) {
+    if (!await showChapter(wanted, t)) return;
+    steer = true;  // the old place is gone with the old chapter
+  }
   highlight();
+  // Reading on by itself never pulls you back if you've scrolled away.
+  if (steer || following && Math.abs(scrollY - at) <= 2) follow();
+  else follow(false);
   if (!play && whole) prepareAhead(t);
   api(`/docs/${doc.id}/position`, send("PUT", { position: i })).catch(e => notice(e.message));
   if (play) startClip(t);
@@ -246,14 +253,68 @@ $("prepare").onclick = () => {
 
 function highlight() {
   document.querySelector(".now")?.classList.remove("now");
-  const span = document.querySelector(`#page span[data-i="${cur}"]`);
-  if (span) {
-    span.classList.add("now");
-    const r = span.getBoundingClientRect();
-    if (r.top < 80 || r.bottom > innerHeight - 160) span.scrollIntoView({ block: "center" });
-  }
+  document.querySelector(`#page span[data-i="${cur}"]`)?.classList.add("now");
   showProgress();
 }
+
+// ---------- scrolling along ----------
+// The page holds still while a sentence is read, then eases to the next one. If you scroll yourself,
+// it leaves you where you are until you jump, press play, or ask to go back.
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let following = false, easing = 0, at = 0;
+
+function follow(on = true) {
+  following = on;
+  $("follow").hidden = on || !doc;
+  cancelAnimationFrame(easing);
+  easing = 0;
+  if (on) easeTo(wantedScroll());
+}
+
+/** Where the page should rest for the current sentence: three lines above it, clear of the fade, and the rest of the view for what's next. */
+function wantedScroll() {
+  const span = document.querySelector(".now");
+  if (!span) return scrollY;
+  const threeLines = 3 * parseFloat(getComputedStyle(span).lineHeight);
+  const furthest = document.documentElement.scrollHeight - innerHeight;
+  return Math.min(furthest, Math.max(0, scrollY + span.getBoundingClientRect().top - document.querySelector("header").offsetHeight - threeLines));
+}
+
+function easeTo(wanted) {
+  at = scrollY;
+  let from = at, start = 0;
+  const gap = wanted - from;
+  if (Math.abs(gap) < 2) return;
+  if (calm.matches) {
+    // No motion: stay put until the sentence nears the edge, then move once.
+    if (Math.abs(gap) > innerHeight * 0.25) { scrollTo(0, wanted); at = scrollY; }
+    return;
+  }
+  // Far away: skip most of the distance and ease the rest.
+  if (Math.abs(gap) > innerHeight * 1.5) from = wanted - Math.sign(gap) * innerHeight * 0.4;
+  const time = Math.min(1100, 650 + Math.abs(wanted - from));
+  easing = requestAnimationFrame(function step(now) {
+    easing = 0;
+    if (!doc) return;
+    if (start && Math.abs(scrollY - at) > 2) return follow(false);  // the scroll bar was dragged
+    start ||= now;
+    const t = Math.min(1, (now - start) / time);
+    scrollTo(0, from + (wanted - from) * (1 - Math.cos(Math.PI * t)) / 2);
+    at = scrollY;
+    if (t < 1) easing = requestAnimationFrame(step);
+  });
+}
+addEventListener("resize", () => { if (doc && following) follow(); });
+$("follow").onclick = () => follow();
+// Let go at the first sign of scrolling by hand, or the glide would cancel it before it got going.
+function letGo() {
+  if (doc && following && !document.querySelector("dialog[open]")) follow(false);
+}
+addEventListener("wheel", e => { if (e.deltaY && !e.ctrlKey) letGo(); }, { passive: true });
+addEventListener("touchmove", letGo, { passive: true });
+addEventListener("keydown", e => {
+  if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key) && !e.target.closest("input, select, textarea")) letGo();
+});
 
 function showProgress() {
   if (!doc) return;
@@ -280,6 +341,7 @@ function toggle() {
   if (playing) return stop();
   sampler.pause();
   setPlaying(true);
+  follow();
   startClip();
 }
 
@@ -287,7 +349,7 @@ audio.onplaying = () => { $("play").classList.remove("waiting"); ready.add(cur);
 audio.onended = attempt(async () => {
   if (!playing) return;
   loaded = "";
-  if (cur + 1 < doc.sentences) await goTo(cur + 1, true);
+  if (cur + 1 < doc.sentences) await goTo(cur + 1, true, false);
   else setPlaying(false);
 });
 audio.onerror = () => {
@@ -305,7 +367,7 @@ $("back").onclick = () => location.hash = "";
 $("page").onclick = e => { if (e.target.dataset.i && !String(getSelection())) jump(+e.target.dataset.i, true); };
 $("chapters").onchange = () => jump(doc.chapters[+$("chapters").value].first, playing);
 addEventListener("keydown", e => {
-  if (!doc || $("names").open || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("button, select, input, textarea")) return;
+  if (!doc || $("names").open || $("prefs").open || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("button, select, input, textarea")) return;
   if (e.key === " ") { e.preventDefault(); toggle(); }
   if (e.key === "ArrowLeft") jump(cur - 1, playing);
   if (e.key === "ArrowRight") jump(cur + 1, playing);
@@ -400,6 +462,40 @@ $("name-form").onsubmit = inDialog(async e => {
 });
 $("names-close").onclick = () => $("names").close();
 $("names").onclose = () => sampler.pause();
+
+// ---------- preferences ----------
+function chooseBackground(color) {
+  localStorage.background = color;
+  setBackground(color);
+  showBackgrounds();
+}
+function showBackgrounds() {
+  const chosen = savedBackground();
+  for (const b of $("backgrounds").children) b.setAttribute("aria-pressed", b.dataset.color === chosen);
+  $("own").value = chosen;
+  $("own-color").classList.toggle("chosen", !BACKGROUNDS.some(b => b[1] === chosen));
+}
+$("backgrounds").append(...BACKGROUNDS.map(([name, color]) => {
+  const b = document.createElement("button"), swatch = document.createElement("span");
+  b.type = "button";
+  b.dataset.color = color;
+  swatch.className = "swatch";
+  swatch.style.background = color;
+  b.append(swatch, name);
+  b.onclick = () => chooseBackground(color);
+  return b;
+}));
+$("own").oninput = () => chooseBackground($("own").value);
+function openPreferences() {
+  if ($("prefs").open || $("names").open) return;
+  showBackgrounds();
+  $("prefs").showModal();
+}
+for (const b of document.querySelectorAll(".prefs-open")) b.onclick = openPreferences;
+$("prefs-close").onclick = () => $("prefs").close();
+addEventListener("keydown", e => {
+  if (e.key === "," && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openPreferences(); }
+});
 
 // ---------- first-run voice download ----------
 const gb = n => (n / 1e9).toFixed(1);

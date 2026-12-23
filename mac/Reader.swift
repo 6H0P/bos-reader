@@ -16,6 +16,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     var origin: URL?
     var quitting = false
     var titleWatch: NSKeyValueObservation?
+    var colorWatch: NSKeyValueObservation?
     var activity: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -52,6 +53,12 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         window.makeKeyAndOrderFront(nil)
         titleWatch = web.observe(\.title) { [weak self] web, _ in
             self?.window.title = web.title?.isEmpty == false ? web.title! : appName
+        }
+        colorWatch = web.observe(\.themeColor) { [weak self] web, _ in
+            guard let color = web.themeColor?.usingColorSpace(.sRGB) else { return }
+            let light = 0.299 * color.redComponent + 0.587 * color.greenComponent + 0.114 * color.blueComponent
+            self?.window.backgroundColor = color
+            self?.window.appearance = NSAppearance(named: light > 0.55 ? .aqua : .darkAqua)
         }
         // Keep reading and preparing chapters at full speed while other windows are in front.
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Reading aloud")
@@ -161,6 +168,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         if server.isRunning { server.terminate() }
     }
 
+    @objc func openPreferences() { web.evaluateJavaScript("openPreferences()") }
     @objc func zoomIn() { web.pageZoom = min(2.5, web.pageZoom + 0.1) }
     @objc func zoomOut() { web.pageZoom = max(0.6, web.pageZoom - 0.1) }
     @objc func zoomReset() { web.pageZoom = 1 }
@@ -180,6 +188,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
             return i
         }
         menu(appName, [item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
+                       item("Preferences…", #selector(openPreferences), ","), .separator(),
                        item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),
                        item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(),
                        item("Quit \(appName)", #selector(NSApplication.terminate(_:)), "q")])

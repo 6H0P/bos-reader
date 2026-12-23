@@ -1,4 +1,4 @@
-# Credits and licences
+# Credits and licenses
 
 BOS Reader's own code is under the GNU General Public License, version 3 (see `LICENSE`).
 
@@ -20,9 +20,9 @@ Kokoro's pronunciation step uses [eSpeak NG](https://github.com/espeak-ng/espeak
 
 ## Python packages in the app
 
-The app includes [Python](https://www.python.org) (PSF licence) from
+The app includes [Python](https://www.python.org) (PSF license) from
 [python-build-standalone](https://github.com/astral-sh/python-build-standalone), and these packages. Each package's
-own licence text is inside the app, next to the package.
+own license text is inside the app, next to the package.
 
 - annotated_doc 0.0.7: MIT
 - annotated_types 0.8.0: MIT
