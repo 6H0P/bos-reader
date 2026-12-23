@@ -44,6 +44,15 @@ def from_our_page(x_reader: str | None = Header(None)):
         raise HTTPException(403, "Request didn't come from the reader page.")
 
 
+class FreshFiles(StaticFiles):
+    """The page checks for new files every time, so an updated app never runs with parts of the old one."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(engine, data_dir: Path, download=None) -> FastAPI:
     data_dir.mkdir(parents=True, exist_ok=True)
     library = Library(data_dir / "library.db")
@@ -196,7 +205,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         entries = [{"word": word, "say": say}] if say else []
         return await clip(request, pronounce(for_speech(word), entries), voice, False)
 
-    app.mount("/", StaticFiles(directory=ROOT / "app" / "static", html=True))
+    app.mount("/", FreshFiles(directory=ROOT / "app" / "static", html=True))
     return app
 
 

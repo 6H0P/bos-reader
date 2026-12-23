@@ -143,3 +143,12 @@ def test_model_download_resumes_and_checks(tmp_path, monkeypatch):
     bad = m.ModelDownload(manifest, tmp_path / "other")
     assert run(bad)["state"] == "failed" and "damaged" in bad.status()["error"]
     assert not (tmp_path / "other/a.json").exists() and not bad.ready()
+
+
+def test_page_files_are_never_stale(tmp_path):
+    from app.main import create_app
+    with TestClient(create_app(FakeEngine(), tmp_path), base_url="http://localhost") as c:
+        for path in ("/", "/theme.js", "/app.js"):
+            res = c.get(path)
+            assert res.headers["cache-control"] == "no-cache"
+            assert c.get(path, headers={"If-None-Match": res.headers["etag"]}).status_code == 304
