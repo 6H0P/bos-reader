@@ -486,11 +486,16 @@ $("backgrounds").append(...BACKGROUNDS.map(([name, color]) => {
   return b;
 }));
 $("own").oninput = () => chooseBackground($("own").value);
-$("font").append(...FONTS.map(([name, family]) => {
-  const option = new Option(name);
-  option.style.fontFamily = family;
-  return option;
-}));
+for (const style of ["Serif", "Sans-serif"]) {
+  const group = document.createElement("optgroup");
+  group.label = style;
+  group.append(...FONTS.filter(f => f[3] === style).map(([name, family]) => {
+    const option = new Option(name);
+    option.style.fontFamily = family;
+    return option;
+  }));
+  $("font").append(group);
+}
 function showFont() {
   $("font").value = savedFont()[0];
   $("font").style.fontFamily = savedFont()[1];

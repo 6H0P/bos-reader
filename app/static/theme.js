@@ -46,11 +46,20 @@ setBackground(savedBackground());
 
 // Fonts that come with macOS. Sizes differ so that they all look about equally large.
 const FONTS = [
-  ["Charter", "Charter, Georgia, serif", 19], ["Georgia", "Georgia, serif", 18.5],
-  ["Iowan Old Style", '"Iowan Old Style", Georgia, serif', 19.5], ["Palatino", "Palatino, Georgia, serif", 19.5],
-  ["New York", 'ui-serif, "New York", Georgia, serif', 19], ["Baskerville", "Baskerville, Georgia, serif", 21.5],
-  ["San Francisco", "system-ui, sans-serif", 18], ["Avenir Next", '"Avenir Next", system-ui, sans-serif', 18.5],
-  ["Verdana", "Verdana, sans-serif", 17],
+  ["Charter", "Charter, Georgia, serif", 19, "Serif"],
+  ["Georgia", "Georgia, serif", 18.5, "Serif"],
+  ["Iowan Old Style", '"Iowan Old Style", Georgia, serif', 19.5, "Serif"],
+  ["Palatino", "Palatino, Georgia, serif", 19.5, "Serif"],
+  ["New York", 'ui-serif, "New York", Georgia, serif', 19, "Serif"],
+  ["Baskerville", "Baskerville, Georgia, serif", 21.5, "Serif"],
+  ["San Francisco", "system-ui, sans-serif", 18, "Sans-serif"],
+  ["Helvetica Neue", '"Helvetica Neue", Helvetica, sans-serif', 18, "Sans-serif"],
+  ["Avenir Next", '"Avenir Next", system-ui, sans-serif', 18.5, "Sans-serif"],
+  ["Gill Sans", '"Gill Sans", system-ui, sans-serif', 20.5, "Sans-serif"],
+  ["Optima", "Optima, system-ui, sans-serif", 19.5, "Sans-serif"],
+  ["Seravek", "Seravek, system-ui, sans-serif", 19.5, "Sans-serif"],
+  ["Trebuchet", '"Trebuchet MS", system-ui, sans-serif', 18, "Sans-serif"],
+  ["Verdana", "Verdana, sans-serif", 17, "Sans-serif"],
 ];
 const savedFont = () => FONTS.find(f => f[0] === localStorage.font) || FONTS[0];
 function setFont([, family, size]) {
