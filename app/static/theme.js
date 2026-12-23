@@ -30,7 +30,7 @@ function themeFor(color) {
   }
   const deep = mix(color, "#12352c", 0.85);
   return { dark, top, bg: mix(top, "#8a8268", 0.12), panel: mix(top, "#ffffff", 0.65), ink, soft: mix(ink, top, 0.2),
-    line: mix(top, "#4a4536", 0.3), accent: deep, "on-accent": "#ffffff", mark: mix(top, "#d69a2d", 0.36) };
+    line: mix(top, "#4a4536", 0.3), accent: deep, "on-accent": "#ffffff", mark: "rgb(0 0 0 / .1)" };  // see-through, so it tints whatever the background is
 }
 
 function setBackground(color) {
