@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+<title>BOS Reader</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="library">
+  <h1>
+    <svg class="logo" viewBox="160 240 704 544" aria-hidden="true">
+      <mask id="logo-shape" maskUnits="userSpaceOnUse" x="160" y="240" width="704" height="544">
+        <g fill="#fff" stroke="none">
+          <path d="M525 780C612 716 748 710 864 738V266C748 238 612 244 525 308Z"/>
+          <path d="M499 780C412 716 276 710 160 738V266C276 238 412 244 499 308Z"/>
+        </g>
+        <g fill="none" stroke="#fff" stroke-linejoin="round" stroke-linecap="round">
+          <path stroke-width="56" d="M296 526C404 362 620 362 728 526C620 690 404 690 296 526Z"/>
+          <path stroke-width="66" d="M512 426V330"/>
+          <circle stroke-width="40" cx="512" cy="320" r="33"/>
+        </g>
+        <path stroke="#000" stroke-width="16" stroke-linejoin="round" d="M296 526C404 362 620 362 728 526C620 690 404 690 296 526Z"/>
+        <path stroke="#000" stroke-width="26" d="M512 426V330"/>
+        <circle cx="512" cy="320" r="33"/>
+        <circle fill="#fff" cx="512" cy="526" r="88"/>
+        <circle cx="512" cy="526" r="48"/>
+      </mask>
+      <path mask="url(#logo-shape)" d="M160 240H864V784H160Z"/>
+    </svg>
+    BOS Reader
+  </h1>
+  <section id="get-voices" aria-labelledby="get-voices-title" hidden>
+    <h2 id="get-voices-title">Get the natural voices</h2>
+    <p id="get-voices-text"></p>
+    <progress id="get-voices-bar" aria-labelledby="get-voices-text" hidden></progress>
+    <button id="get-voices-button" class="primary"></button>
+  </section>
+  <form id="add">
+    <label for="text">Paste something to listen to</label>
+    <textarea id="text" rows="7"></textarea>
+    <div class="row">
+      <input id="title" aria-label="Title (optional)" placeholder="Title (optional)" maxlength="300">
+      <button class="primary">Add text</button>
+      <button type="button" id="pick">Open a file</button>
+      <input type="file" id="file" accept=".epub,.txt,.md" hidden>
+    </div>
+    <p class="hint">EPUB and plain text files. You can also drop one anywhere on this page.</p>
+  </form>
+  <h2 id="shelf-title" hidden>Your library</h2>
+  <ul id="shelf"></ul>
+</main>
+
+<main id="reader" hidden>
+  <header>
+    <button id="back">Library</button>
+    <strong id="doc-title"></strong>
+    <select id="chapters" aria-label="Chapter"></select>
+  </header>
+  <article id="page"></article>
+  <footer>
+    <div id="prep" hidden>
+      <progress id="prep-bar" aria-labelledby="prep-text"></progress>
+      <span id="prep-text"></span>
+      <button id="prepare"></button>
+    </div>
+    <div id="bar"><div id="fill"></div></div>
+    <div class="controls">
+      <div class="transport">
+        <button id="prev" aria-label="Previous sentence">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button id="play" class="primary" aria-label="Play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M7 4v16l13-8z"/></svg></button>
+        <button id="next" aria-label="Next sentence">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+      <span id="left"></span>
+      <label>Voice <select id="voice"></select></label>
+      <button id="sample">Hear sample</button>
+      <button id="fix">Pronunciation</button>
+      <label>Speed <select id="speed"></select></label>
+    </div>
+  </footer>
+</main>
+<dialog id="names" aria-labelledby="names-title">
+  <h2 id="names-title">Pronunciation</h2>
+  <p class="hint">Spell the name the way it sounds, such as pass-KAL. Select a name in the text before opening this to fill it in.</p>
+  <form id="name-form">
+    <label>Name or word <input id="word" maxlength="100" autocomplete="off"></label>
+    <label>Say it like <input id="say" maxlength="200" autocomplete="off"></label>
+    <div class="row">
+      <button type="button" id="hear">Listen</button>
+      <button class="primary">Save</button>
+    </div>
+  </form>
+  <p id="names-note" class="hint" role="status"></p>
+  <ul id="name-list"></ul>
+  <button id="names-close">Close</button>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<audio id="audio"></audio>
+<audio id="sampler"></audio>
+<script src="app.js"></script>
+</body>
+</html>

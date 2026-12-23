@@ -1,0 +1,164 @@
+[
+ {
+  "id": "q_beatrice",
+  "name": "Beatrice",
+  "group": "British women",
+  "file": "beatrice.wav"
+ },
+ {
+  "id": "q_harriet",
+  "name": "Harriet",
+  "group": "British women",
+  "file": "harriet.wav"
+ },
+ {
+  "id": "q_eleanor",
+  "name": "Eleanor",
+  "group": "British women",
+  "file": "eleanor.wav"
+ },
+ {
+  "id": "q_florence",
+  "name": "Florence",
+  "group": "British women",
+  "file": "florence.wav"
+ },
+ {
+  "id": "q_margaret",
+  "name": "Margaret",
+  "group": "British women",
+  "file": "margaret.wav"
+ },
+ {
+  "id": "q_rosalind",
+  "name": "Rosalind",
+  "group": "British women",
+  "file": "rosalind.wav"
+ },
+ {
+  "id": "q_nora",
+  "name": "Nora",
+  "group": "American women",
+  "file": "nora.wav"
+ },
+ {
+  "id": "q_greta",
+  "name": "Greta",
+  "group": "American women",
+  "file": "greta.wav"
+ },
+ {
+  "id": "q_dana",
+  "name": "Dana",
+  "group": "American women",
+  "file": "dana.wav"
+ },
+ {
+  "id": "q_josie",
+  "name": "Josie",
+  "group": "American women",
+  "file": "josie.wav"
+ },
+ {
+  "id": "q_willa",
+  "name": "Willa",
+  "group": "American women",
+  "file": "willa.wav"
+ },
+ {
+  "id": "q_claire",
+  "name": "Claire",
+  "group": "American women",
+  "file": "claire.wav"
+ },
+ {
+  "id": "q_alistair",
+  "name": "Alistair",
+  "group": "British men",
+  "file": "alistair.wav"
+ },
+ {
+  "id": "q_graham",
+  "name": "Graham",
+  "group": "British men",
+  "file": "graham.wav"
+ },
+ {
+  "id": "q_leonard",
+  "name": "Leonard",
+  "group": "British men",
+  "file": "leonard.wav"
+ },
+ {
+  "id": "q_martin",
+  "name": "Martin",
+  "group": "British men",
+  "file": "martin.wav"
+ },
+ {
+  "id": "q_alfie",
+  "name": "Alfie",
+  "group": "British men",
+  "file": "alfie.wav"
+ },
+ {
+  "id": "q_walter",
+  "name": "Walter",
+  "group": "British men",
+  "file": "walter.wav"
+ },
+ {
+  "id": "q_tobias",
+  "name": "Tobias",
+  "group": "British men",
+  "file": "tobias.wav"
+ },
+ {
+  "id": "q_barnaby",
+  "name": "Barnaby",
+  "group": "British men",
+  "file": "barnaby.wav"
+ },
+ {
+  "id": "q_edmund",
+  "name": "Edmund",
+  "group": "American men",
+  "file": "edmund.wav",
+  "text": "Now then, let me tell you how it really happened. It was a bitter night, and I was, I confess, rather afraid. But when the door opened at last, well, I could have laughed out loud!"
+ },
+ {
+  "id": "q_hugh",
+  "name": "Hugh",
+  "group": "American men",
+  "file": "hugh.wav",
+  "text": "Now then, let me tell you how it really happened. It was a bitter night, and I was, I confess, rather afraid. But when the door opened at last, well, I could have laughed out loud!"
+ },
+ {
+  "id": "q_julian",
+  "name": "Julian",
+  "group": "American men",
+  "file": "julian.wav",
+  "text": "Now then, let me tell you how it really happened. It was a bitter night, and I was, I confess, rather afraid. But when the door opened at last, well, I could have laughed out loud!"
+ },
+ {
+  "id": "q_callum",
+  "name": "Callum",
+  "group": "American men",
+  "file": "callum.wav",
+  "text": "Now then, let me tell you how it really happened. It was a bitter night, and I was, I confess, rather afraid. But when the door opened at last, well, I could have laughed out loud!"
+ },
+ {
+  "id": "q_arthur",
+  "name": "Arthur",
+  "group": "American men",
+  "file": "arthur.wav",
+  "text": "Now then, let me tell you how it really happened. It was a bitter night, and I was, I confess, rather afraid. But when the door opened at last, well, I could have laughed out loud!"
+ },
+ {
+  "id": "q_sebastian",
+  "name": "Sebastian",
+  "group": "American men",
+  "file": "sebastian.wav",
+  "text": "Now then, let me tell you how it really happened. It was a bitter night, and I was, I confess, rather afraid. But when the door opened at last, well, I could have laughed out loud!"
+ }
+]

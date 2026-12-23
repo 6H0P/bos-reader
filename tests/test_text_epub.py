@@ -1,0 +1,83 @@
+import io, zipfile
+import pytest
+from app import epub
+from app.text import for_speech, paragraphs, plain_chapters, sentences
+
+LONG = "This one is a long enough sentence to stand alone."
+
+@pytest.mark.parametrize("text,count", [
+    (f"{LONG} {LONG}", 2),
+    ("I went to see Dr. Smith about the cough that would not leave me.", 1),
+    ("The author J. R. R. Tolkien wrote for many years at his desk.", 1),
+    ("“What on earth are you doing here?” he asked, stepping back in alarm.", 1),
+    ("It cost 3.50 dollars, which was more than anyone had expected to pay.", 1),
+    (f"She finally answered him and simply said no. {LONG}", 2),
+])
+def test_sentence_count(text, count):
+    assert len(sentences(text)) == count
+
+def test_nothing_is_lost_or_oversized():
+    text = "word, " * 400 + "x" * 900 + " End. Yes. No. " + LONG
+    parts = sentences(text)
+    assert "".join("".join(parts).split()) == "".join(text.split())
+    assert max(map(len, parts)) <= 300
+
+def test_strong_language_is_untouched():
+    s = "Well, damn it all to hell, you magnificent bastard, that fucking worked."
+    assert sentences(s) == [s] and for_speech(s) == s
+
+def test_paragraphs_and_chapters():
+    assert paragraphs("a line\nwrapped here\n\nnext") == ["a line wrapped here", "next"]
+    assert paragraphs("one\ntwo") == ["one", "two"]
+    assert [c[0] for c in plain_chapters("hi\n\nChapter 1\n\nfoo\n\nChapter Two\n\nbar")] == ["Start", "Chapter 1", "Chapter Two"]
+    assert plain_chapters(" \n ") == []
+
+def test_spoken_cleanup():
+    assert for_speech("* * *") == ""
+    assert for_speech("See https://www.example.com/a/b?c now [12]") == "See example.com now"
+
+def make_epub(encryption=None, body=None):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("META-INF/container.xml", '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>')
+        if encryption:
+            z.writestr("META-INF/encryption.xml", f'<encryption><EncryptedData><EncryptionMethod Algorithm="{encryption}"/></EncryptedData></encryption>')
+        z.writestr("OPS/book.opf", '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>My Book</dc:title><dc:creator>A. Writer</dc:creator></metadata><manifest><item id="n" href="nav.xhtml" properties="nav"/><item id="a" href="text/one%20a.xhtml"/><item id="b" href="text/two.xhtml"/><item id="c" href="text/three.xhtml"/></manifest><spine><itemref idref="n"/><itemref idref="a"/><itemref idref="b"/><itemref idref="c"/></spine></package>')
+        z.writestr("OPS/nav.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body><nav><a href="text/one%20a.xhtml#x">First</a><a href="text/three.xhtml">Third</a></nav></body></html>')
+        z.writestr("OPS/text/one a.xhtml", body or '<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title/></head><body><h1>First</h1><div>Loose <i>café</i> text<p>Inside.<sup><a href="#n1">1</a></sup> After</p>tail</div></body></html>')
+        z.writestr("OPS/text/two.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Continued.</p></body></html>')
+        z.writestr("OPS/text/three.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Line<br/>two</p></body></html>')
+    return b.getvalue()
+
+def test_epub():
+    book = epub.parse(make_epub())
+    assert (book["title"], book["author"]) == ("My Book", "A. Writer")
+    assert book["chapters"] == [
+        ("First", ["First", "Loose café text", "Inside. After", "tail", "Continued."]),
+        ("Third", ["Line two"])]
+
+def test_epub_failures():
+    with pytest.raises(epub.EpubError, match="valid EPUB"):
+        epub.parse(b"nope")
+    with pytest.raises(epub.EpubError, match="DRM"):
+        epub.parse(make_epub(encryption="http://www.w3.org/2001/04/xmlenc#aes128-cbc"))
+    epub.parse(make_epub(encryption="http://www.idpf.org/2008/embedding"))
+
+@pytest.mark.parametrize("text,spoken", [
+    ("owes me $3.50.", "owes me 3 dollars and 50 cents."),
+    ("$1 or $1,200", "1 dollar or 1,200 dollars"),
+    ("$0.99, £2.50, $4.00", "99 cents, 2 pounds and 50 p, 4 dollars"),
+    ("$3.5 million", "3.5 million dollars"),
+    ("Genesis 3:16-18", "Genesis 3 16 to 18"),
+    ("at 10:05 or 7:00 pm", "at 10 oh 5 or 7 pm"),
+    ("a 1:02:33 run", "a 1:02:33 run"),
+])
+def test_money_and_colons(text, spoken):
+    assert for_speech(text) == spoken
+
+def test_pronounce():
+    from app.text import pronounce
+    e = [{"word": "Pascal", "say": "/pal/"}, {"word": "Blaise Pascal", "say": "blez pass-KAL"}, {"word": "Marx", "say": "/marks/"}]
+    assert pronounce("Blaise Pascal, pascal's wager; Pascaline", e) == "blez pass-KAL, ⟦palz⟧ wager; Pascaline"
+    assert pronounce("Marx’s", e) == "⟦marksɪz⟧"
+    assert pronounce("same", []) == "same"

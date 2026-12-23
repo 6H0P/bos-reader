@@ -1,0 +1,461 @@
+const $ = id => document.getElementById(id);
+const audio = $("audio"), sampler = $("sampler");
+const CHARS_PER_SECOND = 17;
+const PLAY = "M7 4v16l13-8z", PAUSE = "M6 4h4v16H6zM14 4h4v16h-4z";
+
+let doc = null, chapter = -1, lines = [], cur = 0, playing = false;
+let loaded = "";            // which clip the audio element holds
+let turn = 0;               // bumped on every jump, so stale async work can tell
+let listVersion = Date.now();  // changes with the pronunciation list, so old clips aren't reused
+let ahead = null;           // AbortController for sentences being prepared
+let preparing = false, ready = new Set();  // sentences of this chapter with audio in this voice
+
+async function api(path, options = {}) {
+  let res;
+  try {
+    res = await fetch("/api" + path, { ...options, headers: { "X-Reader": "1", ...options.headers } });
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    throw new Error("Can't reach the reader. Check that it's still running.");
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(typeof body.detail === "string" ? body.detail : "Something went wrong. Try again.");
+  }
+  return res.json();
+}
+const send = (method, data) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+
+let noticeTimer;
+function notice(text) {
+  $("notice").textContent = text;
+  $("notice").hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => $("notice").hidden = true, 6000);
+}
+const attempt = fn => async (...args) => { try { await fn(...args); } catch (e) { notice(e.message); } };
+
+// ---------- library ----------
+async function showLibrary() {
+  whole = false;
+  stop();
+  turn++;
+  doc = null;
+  document.title = "BOS Reader";
+  $("reader").hidden = true;
+  $("library").hidden = false;
+  const docs = await api("/docs");
+  $("shelf-title").hidden = !docs.length;
+  $("shelf").replaceChildren(...docs.map(d => {
+    const li = document.createElement("li"), open = document.createElement("button");
+    const meta = document.createElement("span"), del = document.createElement("button");
+    open.className = "open";
+    open.append(d.title);
+    meta.className = "meta";
+    const pct = d.sentences > 1 ? Math.round(100 * d.position / (d.sentences - 1)) : 0;
+    meta.textContent = [d.author, d.position ? `${pct}% read` : "Not started", length(d.chars)].filter(Boolean).join(", ");
+    open.append(meta);
+    open.onclick = () => location.hash = d.id;
+    del.textContent = "Delete";
+    del.setAttribute("aria-label", `Delete ${d.title}`);
+    del.onclick = attempt(async () => {
+      if (!confirm(`Delete "${d.title}" from your library?`)) return;
+      await api("/docs/" + d.id, { method: "DELETE" });
+      await showLibrary();
+    });
+    li.append(open, del);
+    return li;
+  }));
+}
+
+function length(chars) {
+  const min = Math.max(1, Math.round(chars / CHARS_PER_SECOND / 60));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
+$("add").onsubmit = attempt(async e => {
+  e.preventDefault();
+  if (!$("text").value.trim()) return notice("Paste some text first.");
+  const { id } = await api("/docs/text", send("POST", { title: $("title").value, text: $("text").value }));
+  $("add").reset();
+  location.hash = id;
+});
+
+const addFile = attempt(async file => {
+  if (!file) return;
+  const form = new FormData();
+  form.append("file", file);
+  $("pick").disabled = true;
+  $("pick").textContent = "Opening…";
+  try {
+    location.hash = (await api("/docs/file", { method: "POST", body: form })).id;
+  } finally {
+    $("pick").disabled = false;
+    $("pick").textContent = "Open a file";
+    $("file").value = "";
+  }
+});
+$("pick").onclick = () => $("file").click();
+$("file").onchange = () => addFile($("file").files[0]);
+addEventListener("dragover", e => { e.preventDefault(); if (!doc) $("library").classList.add("dropping"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) $("library").classList.remove("dropping"); });
+addEventListener("drop", e => {
+  e.preventDefault();
+  $("library").classList.remove("dropping");
+  if (!doc) addFile(e.dataTransfer.files[0]);
+});
+
+// ---------- reading ----------
+async function openDoc(id) {
+  whole = false;
+  stop();
+  const t = ++turn, found = await api("/docs/" + id);
+  if (t !== turn) return;
+  doc = found;
+  chapter = -1;
+  loaded = "";
+  document.title = doc.title;
+  $("doc-title").textContent = doc.title;
+  $("chapters").replaceChildren(...doc.chapters.map(c => new Option(c.title, c.idx)));
+  $("chapters").hidden = doc.chapters.length < 2;
+  $("library").hidden = true;
+  $("reader").hidden = false;
+  await goTo(doc.position, false);
+}
+
+const chapterOf = i => doc.chapters.findLast(c => c.first <= i && c.count).idx;
+
+async function showChapter(idx, t) {
+  const rows = await api(`/docs/${doc.id}/chapters/${idx}`);
+  if (t !== turn) return false;
+  chapter = idx;
+  lines = rows;
+  const paras = [];
+  let last = null, p;
+  for (const s of rows) {
+    if (s.para !== last) { paras.push(p = document.createElement("p")); last = s.para; }
+    const span = document.createElement("span");
+    span.textContent = s.text;
+    span.dataset.i = s.idx;
+    p.append(span, " ");
+  }
+  $("page").replaceChildren(...paras);
+  ready = new Set();
+  loadReady();
+  $("chapters").value = idx;
+  scrollTo(0, 0);
+  return true;
+}
+
+async function goTo(i, play) {
+  if (!doc || i < 0 || i >= doc.sentences) return;
+  const t = ++turn;
+  ahead?.abort();
+  audio.pause();
+  cur = i;
+  setPlaying(play);
+  const wanted = chapterOf(i);
+  if (wanted !== chapter && !await showChapter(wanted, t)) return;
+  highlight();
+  if (!play && whole) prepareAhead(t);
+  api(`/docs/${doc.id}/position`, send("PUT", { position: i })).catch(e => notice(e.message));
+  if (play) startClip(t);
+}
+
+function clipUrl(i) { return `/api/docs/${doc.id}/audio/${i}?voice=${encodeURIComponent($("voice").value)}&list=${listVersion}`; }
+
+function startClip(t = turn) {
+  const url = clipUrl(cur);
+  if (loaded !== url) {
+    audio.src = loaded = url;
+    $("play").classList.add("waiting");
+  }
+  audio.playbackRate = audio.defaultPlaybackRate = +$("speed").value;
+  audio.play().catch(e => {
+    if (t !== turn || e.name === "AbortError") return;
+    setPlaying(false);
+    if (e.name === "NotAllowedError") notice("The sound was blocked. Press play again.");
+  });
+  prepareAhead(t);
+  showReady();
+}
+
+// Prepares the rest of the chapter, then any earlier part, so playback doesn't have to wait.
+// `whole` keeps going after a pause; otherwise it runs only while playing.
+let whole = false;
+async function prepareAhead(t = turn) {
+  ahead?.abort();
+  const mine = ahead = new AbortController();
+  const start = playing ? cur + 1 : cur;
+  preparing = true;
+  showReady();
+  try {
+    await loadReady(mine.signal);
+    const later = lines.filter(s => s.idx >= start), earlier = whole ? lines.filter(s => s.idx < start) : [];
+    for (const s of [...later, ...earlier]) {
+      if (t !== turn || mine.signal.aborted) return;
+      if (ready.has(s.idx)) continue;
+      const res = await fetch(clipUrl(s.idx) + "&prepare=true", { signal: mine.signal });
+      if (!res.ok) throw new Error("Couldn't prepare the rest of this chapter. Play it, or press Prepare to try again.");
+      ready.add(s.idx);
+      showReady();
+    }
+    // Have the start of the next chapter waiting too.
+    const next = lines.at(-1).idx + 1;
+    for (let i = next; i < next + 3 && i < doc.sentences && t === turn; i++)
+      await fetch(clipUrl(i) + "&prepare=true", { signal: mine.signal });
+  } catch (e) {
+    if (e.name !== "AbortError") { whole = false; notice(e.message.startsWith("Couldn't") ? e.message : "Can't reach the reader. Check that it's still running."); }
+  } finally {
+    if (ahead === mine) { ahead = null; preparing = false; if (allReady()) whole = false; showReady(); }
+  }
+}
+
+async function loadReady(signal) {
+  const id = doc.id, c = chapter, v = $("voice").value;
+  const found = await api(`/docs/${id}/chapters/${c}/ready?voice=${encodeURIComponent(v)}`, { signal }).catch(e => {
+    if (e.name === "AbortError") throw e;
+    return [];
+  });
+  if (doc?.id !== id || chapter !== c || $("voice").value !== v) return;
+  ready = new Set(found);
+  showReady();
+}
+
+const allReady = () => lines.length > 0 && lines.every(s => ready.has(s.idx));
+function showReady() {
+  if (!doc || !lines.length) return;
+  const n = lines.filter(s => ready.has(s.idx)).length, all = n === lines.length;
+  $("prep").hidden = false;
+  $("prep-bar").max = lines.length;
+  $("prep-bar").value = n;
+  const waiting = $("play").classList.contains("waiting") && !ready.has(cur);
+  $("prep-text").textContent = all ? "Chapter ready"
+    : waiting ? "Creating this sentence…"
+    : preparing ? `Preparing chapter: ${n} of ${lines.length} sentences`
+    : `${n} of ${lines.length} sentences prepared`;
+  $("prepare").hidden = all;
+  $("prepare").textContent = whole ? "Stop preparing" : "Prepare whole chapter";
+}
+$("prepare").onclick = () => {
+  whole = !whole;
+  if (whole || playing) prepareAhead();
+  else { ahead?.abort(); }
+  showReady();
+};
+
+function highlight() {
+  document.querySelector(".now")?.classList.remove("now");
+  const span = document.querySelector(`#page span[data-i="${cur}"]`);
+  if (span) {
+    span.classList.add("now");
+    const r = span.getBoundingClientRect();
+    if (r.top < 80 || r.bottom > innerHeight - 160) span.scrollIntoView({ block: "center" });
+  }
+  showProgress();
+}
+
+function showProgress() {
+  if (!doc) return;
+  let done = doc.chapters[chapter].chars_before;
+  for (const s of lines) if (s.idx < cur) done += s.text.length;
+  $("fill").style.width = 100 * done / doc.chars + "%";
+  $("left").textContent = length((doc.chars - done) / +$("speed").value) + " left";
+}
+
+function setPlaying(on) {
+  playing = on;
+  $("play-icon").setAttribute("d", on ? PAUSE : PLAY);
+  $("play").setAttribute("aria-label", on ? "Pause" : "Play");
+  if (!on) $("play").classList.remove("waiting");
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.playbackState = on ? "playing" : "paused";
+    if (doc) navigator.mediaSession.metadata = new MediaMetadata({ title: doc.title, artist: doc.author });
+  }
+}
+
+function stop() { audio.pause(); if (!whole) ahead?.abort(); setPlaying(false); showReady(); }
+function toggle() {
+  if (!doc) return;
+  if (playing) return stop();
+  sampler.pause();
+  setPlaying(true);
+  startClip();
+}
+
+audio.onplaying = () => { $("play").classList.remove("waiting"); ready.add(cur); showReady(); };
+audio.onended = attempt(async () => {
+  if (!playing) return;
+  loaded = "";
+  if (cur + 1 < doc.sentences) await goTo(cur + 1, true);
+  else setPlaying(false);
+});
+audio.onerror = () => {
+  if (!loaded) return;
+  loaded = "";
+  stop();
+  notice("Couldn't create the speech for this sentence. Press play to try again.");
+};
+
+const jump = attempt((i, play) => goTo(i, play));
+$("play").onclick = toggle;
+$("prev").onclick = () => jump(cur - 1, playing);
+$("next").onclick = () => jump(cur + 1, playing);
+$("back").onclick = () => location.hash = "";
+$("page").onclick = e => { if (e.target.dataset.i && !String(getSelection())) jump(+e.target.dataset.i, true); };
+$("chapters").onchange = () => jump(doc.chapters[+$("chapters").value].first, playing);
+addEventListener("keydown", e => {
+  if (!doc || $("names").open || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("button, select, input, textarea")) return;
+  if (e.key === " ") { e.preventDefault(); toggle(); }
+  if (e.key === "ArrowLeft") jump(cur - 1, playing);
+  if (e.key === "ArrowRight") jump(cur + 1, playing);
+});
+if ("mediaSession" in navigator) {
+  const on = (name, fn) => navigator.mediaSession.setActionHandler(name, fn);
+  on("play", () => playing || toggle());
+  on("pause", () => playing && stop());
+  on("previoustrack", () => jump(cur - 1, playing));
+  on("nexttrack", () => jump(cur + 1, playing));
+}
+
+// ---------- voice and speed ----------
+$("voice").onchange = () => {
+  localStorage.readerVoice = $("voice").value;
+  sampler.pause();
+  whole = false;
+  ahead?.abort();
+  ready = new Set();
+  if (playing) jump(cur, true);
+  else { loaded = ""; loadReady(); }
+};
+$("speed").onchange = () => {
+  localStorage.speed = $("speed").value;
+  audio.playbackRate = audio.defaultPlaybackRate = +$("speed").value;
+  showProgress();
+};
+$("sample").onclick = () => {
+  stop();
+  sampler.src = `/api/voices/${encodeURIComponent($("voice").value)}/sample`;
+  sampler.play().catch(e => { if (e.name !== "AbortError") notice("Couldn't play the sample. Try again."); });
+};
+
+// ---------- pronunciation ----------
+function hear(word, say) {
+  stop();
+  const q = new URLSearchParams({ word, say, voice: $("voice").value });
+  sampler.src = "/api/pronunciations/preview?" + q;
+  sampler.play().catch(e => { if (e.name !== "AbortError") $("names-note").textContent = "Couldn't play that. Try again."; });
+}
+const inDialog = fn => async (...args) => { try { await fn(...args); } catch (e) { $("names-note").textContent = e.message; } };
+
+async function listNames() {
+  $("name-list").replaceChildren(...(await api("/pronunciations")).map(n => {
+    const li = document.createElement("li"), text = document.createElement("div");
+    text.textContent = `${n.word}: ${n.say}`;
+    const button = (label, fn) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.setAttribute("aria-label", `${label} ${n.word}`);
+      b.onclick = fn;
+      return b;
+    };
+    li.append(text,
+      button("Listen", () => hear(n.word, n.say)),
+      button("Edit", () => { $("word").value = n.word; $("say").value = n.say; $("say").focus(); }),
+      button("Remove", inDialog(async () => {
+        await api("/pronunciations?word=" + encodeURIComponent(n.word), { method: "DELETE" });
+        await namesChanged(`Removed ${n.word}.`);
+      })));
+    return li;
+  }));
+}
+async function namesChanged(note) {
+  listVersion = Date.now();
+  loaded = "";
+  ready = new Set();
+  if (doc) loadReady();
+  $("names-note").textContent = note;
+  await listNames();
+}
+$("fix").onclick = inDialog(async () => {
+  const picked = String(getSelection()).trim();
+  stop();
+  $("name-form").reset();
+  $("names-note").textContent = "";
+  if (picked && picked.length <= 100) $("word").value = picked;
+  $("names").showModal();
+  (picked ? $("say") : $("word")).focus();
+  await listNames();
+});
+$("hear").onclick = () => {
+  if (!$("word").value.trim()) return $("names-note").textContent = "Type a name first.";
+  hear($("word").value, $("say").value);
+};
+$("name-form").onsubmit = inDialog(async e => {
+  e.preventDefault();
+  const word = $("word").value.trim();
+  await api("/pronunciations", send("PUT", { word, say: $("say").value }));
+  $("name-form").reset();
+  await namesChanged(`Saved ${word}.`);
+});
+$("names-close").onclick = () => $("names").close();
+$("names").onclose = () => sampler.pause();
+
+// ---------- first-run voice download ----------
+const gb = n => (n / 1e9).toFixed(1);
+let downloadTimer;
+async function checkDownload() {
+  clearTimeout(downloadTimer);
+  showDownload(await api("/download"));
+}
+function showDownload(d) {
+  const waiting = !$("get-voices").hidden;
+  $("get-voices").hidden = d.state === "ready" || d.state === "unavailable";
+  if (d.state === "ready" && waiting) {
+    fillVoices().then(() => notice("The natural voices are ready."), e => notice(e.message));
+  }
+  if ($("get-voices").hidden) return;
+  const working = d.state === "working", started = d.done > 0;
+  $("get-voices-text").textContent = working ? `Downloading: ${gb(d.done)} of ${gb(d.total)} GB. You can keep using the app.`
+    : d.error ? d.error
+    : started ? `Paused at ${gb(d.done)} of ${gb(d.total)} GB.`
+    : `26 natural voices, British and American. It's a one-time download of ${gb(d.total)} GB from Hugging Face, and then they work offline. Until then you can use the simpler voices.`;
+  $("get-voices-bar").hidden = !working && !started;
+  $("get-voices-bar").max = d.total;
+  $("get-voices-bar").value = d.done;
+  $("get-voices-button").textContent = working ? "Pause" : started ? "Continue" : "Download voices";
+  $("get-voices-button").onclick = attempt(async () => {
+    showDownload(await api("/download/" + (working ? "pause" : "start"), { method: "POST" }));
+  });
+  if (working) downloadTimer = setTimeout(() => checkDownload().catch(() => { downloadTimer = setTimeout(checkDownload, 5000); }), 1000);
+}
+
+async function fillVoices() {
+  const groups = {};
+  for (const v of await api("/voices")) {
+    if (!groups[v.group]) { groups[v.group] = document.createElement("optgroup"); groups[v.group].label = v.group; }
+    groups[v.group].append(new Option(v.name, v.id));
+  }
+  $("voice").replaceChildren(...Object.values(groups));
+  for (const id of [localStorage.readerVoice, "q_alistair", "bf_emma"]) {
+    if (id) $("voice").value = id;
+    if ($("voice").value) break;
+  }
+  if (!$("voice").value) $("voice").selectedIndex = 0;
+}
+
+const route = attempt(async () => {
+  const id = location.hash.slice(1);
+  if (!id) return showLibrary();
+  try { await openDoc(id); } catch (e) { location.hash = ""; throw e; }
+});
+
+attempt(async () => {
+  for (const s of [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5]) $("speed").add(new Option(s + "×", s));
+  $("speed").value = localStorage.speed || "1";
+  if (!$("speed").value) $("speed").value = "1";
+  await fillVoices();
+  await checkDownload();
+  addEventListener("hashchange", route);
+  await route();
+})();

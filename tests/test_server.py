@@ -1,0 +1,145 @@
+import io, wave
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from app.main import create_app
+from app.speech import Speech
+from tests.test_text_epub import make_epub
+
+class FakeEngine:
+    name, sample_rate = "fake", 24000
+    def __init__(self): self.calls = []
+    def voices(self): return [{"id": "v", "name": "V", "group": "G"}]
+    def synthesize(self, text, voice):
+        self.calls.append(text)
+        return np.zeros(2400, np.float32)
+
+@pytest.fixture
+def ctx(tmp_path):
+    e = FakeEngine()
+    return e, TestClient(create_app(e, tmp_path), base_url="http://localhost", headers={"X-Reader": "1"})
+
+def test_paste_listen_resume_delete(ctx):
+    e, c = ctx
+    id = c.post("/api/docs/text", json={"text": "Hello there, my good old friend.\n\n* * *\n\nBye."}).json()["id"]
+    d = c.get(f"/api/docs/{id}").json()
+    assert d["sentences"] == 3 and d["title"] == "Hello there, my good old friend."
+    assert len(c.get(f"/api/docs/{id}/chapters/0").json()) == 3
+    for _ in range(2):
+        r = c.get(f"/api/docs/{id}/audio/0?voice=v")
+        assert r.status_code == 200 and wave.open(io.BytesIO(r.content)).getframerate() == 24000
+    assert c.get(f"/api/docs/{id}/audio/1?voice=v").status_code == 200
+    assert e.calls == ["Hello there, my good old friend."]  # cached; the scene break is silent
+    assert c.put(f"/api/docs/{id}/position", json={"position": 2}).status_code == 200
+    assert c.put(f"/api/docs/{id}/position", json={"position": 3}).status_code == 404
+    assert c.get(f"/api/docs/{id}").json()["position"] == 2
+    assert c.get(f"/api/docs/{id}/audio/9?voice=v").status_code == 404
+    assert c.get(f"/api/docs/{id}/audio/0?voice=../x").status_code == 404
+    assert c.delete(f"/api/docs/{id}").status_code == 200
+    assert c.get(f"/api/docs/{id}/chapters/0").json() == []
+
+def test_files(ctx):
+    _, c = ctx
+    up = lambda name, data: c.post("/api/docs/file", files={"file": (name, data)})
+    id = up("b.EPUB", make_epub()).json()["id"]
+    assert [x["title"] for x in c.get(f"/api/docs/{id}").json()["chapters"]] == ["First", "Third"]
+    assert up("n.txt", "caf\xe9 time".encode("cp1252")).status_code == 200
+    assert up("n.txt", b"  ").status_code == 400
+    assert up("n.epub", b"junk").status_code == 400
+    assert up("n.pdf", b"x").status_code == 415
+
+def test_other_sites_are_refused(ctx):
+    _, c = ctx
+    assert c.post("/api/docs/text", json={"text": "x"}, headers={"X-Reader": ""}).status_code == 403
+    assert c.get("/api/docs", headers={"Host": "evil.example"}).status_code == 400
+
+def test_cache_is_trimmed(tmp_path):
+    s = Speech(FakeEngine(), tmp_path / "a", max_bytes=0)
+    for i in range(25): s.get(f"line {i}", "v", False)
+    assert len(list((tmp_path / "a").glob("*.wav"))) == 20
+
+def test_pronunciations(ctx):
+    e, c = ctx
+    id = c.post("/api/docs/text", json={"text": "Raskolnikov's landlady waited below, as usual."}).json()["id"]
+    url = f"/api/docs/{id}/audio/0?voice=v"
+    c.get(url)
+    assert c.put("/api/pronunciations", json={"word": "raskolnikov", "say": "rass-KOL-nih-koff"}).status_code == 200
+    c.get(url)
+    assert e.calls[-1] == "rass-KOL-nih-koff's landlady waited below, as usual."
+    assert c.put("/api/pronunciations", json={"word": "x", "say": " "}).status_code == 400
+    assert c.get("/api/pronunciations/preview", params={"word": "Fyodor", "say": "/abc/", "voice": "v"}).status_code == 200
+    assert e.calls[-1] == "⟦abc⟧"
+    assert c.request("DELETE", "/api/pronunciations", params={"word": "Raskolnikov"}).status_code == 200
+    assert "raskolnikov" not in [p["word"] for p in c.get("/api/pronunciations").json()]
+
+def test_prepare_reports_what_is_ready(ctx):
+    e, c = ctx
+    id = c.post("/api/docs/text", json={"text": "This is the first sentence here. This is the second sentence here."}).json()["id"]
+    ready = f"/api/docs/{id}/chapters/0/ready?voice=v"
+    assert c.get(ready).json() == []
+    r = c.get(f"/api/docs/{id}/audio/1?voice=v&prepare=true")
+    assert r.status_code == 204 and not r.content
+    assert c.get(ready).json() == [1]
+    assert c.get(f"/api/docs/{id}/chapters/0/ready?voice=nope").status_code == 404
+
+def test_each_engine_gets_its_own_spelling():
+    from app.engine import Engines, QwenEngine
+    from pathlib import Path
+    class Model:
+        here = False
+        def ready(self): return self.here
+    model = Model()
+    q = QwenEngine(Path("nowhere"), model, Path("nowhere"))
+    q._all = {"q": {"id": "q", "name": "Q", "group": "G"}}
+    assert q.voices() == []
+    model.here = True
+    both = Engines(q, FakeEngine())
+    assert [v["id"] for v in both.voices()] == ["q", "v"]
+    assert both.respell("/blˈɛz/", "q") == "blehz" and both.respell("/blˈɛz/", "v") == "/blˈɛz/"
+    assert both.respell("pass-KAL", "q") == "pass-kal" and both.respell("NASA", "q") == "NASA"
+    assert both.name_for("q") != both.name_for("v")
+
+def test_old_starter_names_are_respelled(tmp_path):
+    import sqlite3
+    from app.library import Library, _STARTER_WORDS
+    db = tmp_path / "l.db"
+    Library(db)
+    with sqlite3.connect(db) as c:
+        c.execute("UPDATE pronunciations SET say=? WHERE word='Fyodor'", (_STARTER_WORDS[0][2],))
+        c.execute("UPDATE pronunciations SET say='mine' WHERE word='Pascal'")
+    says = {p["word"]: p["say"] for p in Library(db).pronunciations()}
+    assert says["Fyodor"] == "Fyoh-dor" and says["Pascal"] == "mine"
+
+def test_model_download_resumes_and_checks(tmp_path, monkeypatch):
+    import hashlib, json, time
+    from app import model_download as m
+    data = {"a.json": b"{}", "sub/big.bin": bytes(range(256)) * 9000}
+    manifest = tmp_path / "model.json"
+    good = [{"path": p, "size": len(b), "sha256": hashlib.sha256(b).hexdigest()} for p, b in data.items()]
+    manifest.write_text(json.dumps({"base": "http://x/", "files": good}))
+    asked = []
+    class Res(io.BytesIO):
+        status = 200
+    def urlopen(req, **_):
+        start = int((req.get_header("Range") or "bytes=0-")[6:-1])
+        asked.append((req.full_url, start))
+        r = Res(data[req.full_url[9:]][start:])
+        r.status = 206 if start else 200
+        return r
+    monkeypatch.setattr(m.urllib.request, "urlopen", urlopen)
+    def run(d):
+        d.start()
+        for _ in range(500):
+            if d.status()["state"] != "working": return d.status()
+            time.sleep(.01)
+    d = m.ModelDownload(manifest, tmp_path / "model")
+    (tmp_path / "model/sub").mkdir(parents=True)
+    (tmp_path / "model/sub/big.bin.part").write_bytes(data["sub/big.bin"][:1000])
+    assert d.status()["state"] == "idle" and d.status()["done"] == 1000 and not d.ready()
+    assert run(d)["state"] == "ready" and d.ready()
+    assert asked == [("http://x/a.json", 0), ("http://x/sub/big.bin", 1000)]
+    assert (tmp_path / "model/sub/big.bin").read_bytes() == data["sub/big.bin"]
+    data["a.json"] = b"[]"  # same size, wrong content
+    bad = m.ModelDownload(manifest, tmp_path / "other")
+    assert run(bad)["state"] == "failed" and "damaged" in bad.status()["error"]
+    assert not (tmp_path / "other/a.json").exists() and not bad.ready()
