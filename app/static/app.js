@@ -489,16 +489,19 @@ $("own").oninput = () => chooseBackground($("own").value);
 for (const style of ["Serif", "Sans-serif"]) {
   const group = document.createElement("optgroup");
   group.label = style;
-  group.append(...FONTS.filter(f => f[3] === style).map(([name, family]) => {
+  group.append(...FONTS.filter(f => f[3] === style).map(([name, family, , , weight]) => {
     const option = new Option(name);
     option.style.fontFamily = family;
+    option.style.fontWeight = weight;
     return option;
   }));
   $("font").append(group);
 }
 function showFont() {
-  $("font").value = savedFont()[0];
-  $("font").style.fontFamily = savedFont()[1];
+  const [name, family, , , weight] = savedFont();
+  $("font").value = name;
+  $("font").style.fontFamily = family;
+  $("font").style.fontWeight = weight;
 }
 $("font").onchange = () => {
   localStorage.font = $("font").value;
@@ -506,6 +509,8 @@ $("font").onchange = () => {
   showFont();
   if (doc && following) follow();  // the lines have moved
 };
+// They move again once a font from the fonts folder has been read.
+document.fonts.addEventListener("loadingdone", () => { if (doc && following) follow(); });
 
 function openPreferences() {
   if ($("prefs").open || $("names").open) return;

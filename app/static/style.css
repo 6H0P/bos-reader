@@ -1,3 +1,7 @@
+@font-face { font-family: "Josefin Sans"; src: url(fonts/JosefinSans.ttf) format("truetype"); font-weight: 100 700; }
+@font-face { font-family: "Lexend"; src: url(fonts/Lexend.ttf) format("truetype"); font-weight: 100 900; }
+@font-face { font-family: "Nunito"; src: url(fonts/Nunito.ttf) format("truetype"); font-weight: 200 1000; }
+@font-face { font-family: "Quicksand"; src: url(fonts/Quicksand.ttf) format("truetype"); font-weight: 300 700; }
 :root {
   color-scheme: dark;
   --top: #185c4c; --bg: #0a3027;  /* the icon's green, deepened */
@@ -45,7 +49,7 @@ header { position: sticky; top: 0; display: flex; gap: 12px; align-items: center
   background: var(--top); border-bottom: 1px solid var(--line); }
 #doc-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chapters { max-width: 40vw; }
-#page { max-width: 68ch; margin: 0 auto; padding: 16vh 20px 80vh; font: var(--reading-font, 19px/1.7 Charter, Georgia, serif); overflow-wrap: break-word; }
+#page { max-width: 720px; margin: 0 auto; padding: 16vh 20px 80vh; font: var(--reading-font, 19px/1.7 Charter, Georgia, serif); overflow-wrap: break-word; }
 #page p { margin: 0 0 1em; }
 #page span { cursor: pointer; border-radius: 3px; }
 #page span:hover { text-decoration: underline; text-decoration-color: var(--line); }

@@ -44,25 +44,30 @@ function savedBackground() {
 }
 setBackground(savedBackground());
 
-// Fonts that come with macOS. Sizes differ so that they all look about equally large.
+// Name, font, size, style and weight. Sizes differ so that they all look about equally large. Josefin Sans,
+// Lexend, Nunito and Quicksand are in the fonts folder; the rest come with macOS.
 const FONTS = [
-  ["Charter", "Charter, Georgia, serif", 19, "Serif"],
-  ["Georgia", "Georgia, serif", 18.5, "Serif"],
-  ["Iowan Old Style", '"Iowan Old Style", Georgia, serif', 19.5, "Serif"],
-  ["Palatino", "Palatino, Georgia, serif", 19.5, "Serif"],
-  ["New York", 'ui-serif, "New York", Georgia, serif', 19, "Serif"],
-  ["Baskerville", "Baskerville, Georgia, serif", 21.5, "Serif"],
-  ["San Francisco", "system-ui, sans-serif", 18, "Sans-serif"],
-  ["Helvetica Neue", '"Helvetica Neue", Helvetica, sans-serif', 18, "Sans-serif"],
-  ["Avenir Next", '"Avenir Next", system-ui, sans-serif', 18.5, "Sans-serif"],
-  ["Gill Sans", '"Gill Sans", system-ui, sans-serif', 20.5, "Sans-serif"],
-  ["Optima", "Optima, system-ui, sans-serif", 19.5, "Sans-serif"],
-  ["Seravek", "Seravek, system-ui, sans-serif", 19.5, "Sans-serif"],
-  ["Trebuchet", '"Trebuchet MS", system-ui, sans-serif', 18, "Sans-serif"],
-  ["Verdana", "Verdana, sans-serif", 17, "Sans-serif"],
+  ["Baskerville", "Baskerville, Georgia, serif", 21.5, "Serif", 400],
+  ["Charter", "Charter, Georgia, serif", 19, "Serif", 400],
+  ["Georgia", "Georgia, serif", 18.5, "Serif", 400],
+  ["Iowan Old Style", '"Iowan Old Style", Georgia, serif', 19.5, "Serif", 400],
+  ["New York", 'ui-serif, "New York", Georgia, serif', 19, "Serif", 400],
+  ["Palatino", "Palatino, Georgia, serif", 19.5, "Serif", 400],
+  ["Avenir Next", '"Avenir Next", system-ui, sans-serif', 18.5, "Sans-serif", 400],
+  ["Helvetica Neue", '"Helvetica Neue", Helvetica, sans-serif', 18, "Sans-serif", 400],
+  ["Josefin Sans Thin", '"Josefin Sans", system-ui, sans-serif', 22, "Sans-serif", 100],
+  ["Josefin Sans", '"Josefin Sans", system-ui, sans-serif', 21, "Sans-serif", 400],
+  ["Lexend", "Lexend, system-ui, sans-serif", 17.5, "Sans-serif", 400],
+  ["Nunito ExtraLight", "Nunito, system-ui, sans-serif", 19, "Sans-serif", 200],
+  ["Nunito", "Nunito, system-ui, sans-serif", 19, "Sans-serif", 400],
+  ["Nunito SemiBold", "Nunito, system-ui, sans-serif", 19, "Sans-serif", 600],
+  ["Quicksand", "Quicksand, system-ui, sans-serif", 19, "Sans-serif", 400],
+  ["San Francisco", "system-ui, sans-serif", 18, "Sans-serif", 400],
+  ["Trebuchet", '"Trebuchet MS", system-ui, sans-serif', 18, "Sans-serif", 400],
+  ["Verdana", "Verdana, sans-serif", 17, "Sans-serif", 400],
 ];
-const savedFont = () => FONTS.find(f => f[0] === localStorage.font) || FONTS[0];
-function setFont([, family, size]) {
-  document.documentElement.style.setProperty("--reading-font", `${size}px/1.7 ${family}`);
+const savedFont = () => FONTS.find(f => f[0] === localStorage.font) || FONTS.find(f => f[0] === "Charter");
+function setFont([, family, size, , weight]) {
+  document.documentElement.style.setProperty("--reading-font", `${weight} ${size}px/1.7 ${family}`);
 }
 setFont(savedFont());

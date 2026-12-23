@@ -13,6 +13,11 @@ BOS Reader's own code is under the GNU General Public License, version 3 (see `L
   If one of these voices is based on yours and you would like it removed, open an issue.
 - Edmund, Hugh, Julian, Callum, Arthur and Sebastian are synthetic voices made with Qwen3-TTS VoiceDesign.
 
+## Fonts
+
+Josefin Sans, Lexend, Nunito and Quicksand come from [Google Fonts](https://github.com/google/fonts) and are unmodified.
+They are under the SIL Open Font License 1.1. Each font's copyright and license are next to it in `app/static/fonts`.
+
 ## Speech components under the GPL
 
 Kokoro's pronunciation step uses [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL 3.0 or later) and
