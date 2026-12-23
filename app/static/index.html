@@ -82,7 +82,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
       </div>
       <span id="left"></span>
-      <label>Voice <select id="voice"></select></label>
+      <span class="field"><span id="voice-label">Voice</span>
+        <button id="voice-open" class="menu" popovertarget="voices" aria-haspopup="dialog" aria-labelledby="voice-label voice-open"></button></span>
+      <select id="voice" hidden></select>
       <button id="sample">Hear sample</button>
       <button id="fix">Pronunciation</button>
       <label>Speed <select id="speed"></select></label>
@@ -104,6 +106,7 @@
   <ul id="name-list"></ul>
   <button id="names-close">Close</button>
 </dialog>
+<div id="voices" popover role="dialog" aria-label="Choose a voice"></div>
 <dialog id="prefs" aria-labelledby="prefs-title">
   <h2 id="prefs-title">Preferences</h2>
   <fieldset>

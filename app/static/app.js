@@ -548,19 +548,85 @@ function showDownload(d) {
   if (working) downloadTimer = setTimeout(() => checkDownload().catch(() => { downloadTimer = setTimeout(checkDownload, 5000); }), 1000);
 }
 
+// The hidden select holds the choice; the panel is how you make it.
 async function fillVoices() {
-  const groups = {};
-  for (const v of await api("/voices")) {
-    if (!groups[v.group]) { groups[v.group] = document.createElement("optgroup"); groups[v.group].label = v.group; }
-    groups[v.group].append(new Option(v.name, v.id));
-  }
-  $("voice").replaceChildren(...Object.values(groups));
+  const voices = await api("/voices");
+  $("voice").replaceChildren(...voices.map(v => new Option(v.name, v.id)));
   for (const id of [localStorage.readerVoice, "q_alistair", "bf_emma"]) {
     if (id) $("voice").value = id;
-    if ($("voice").value) break;
+    if (id && $("voice").value === id) break;
   }
   if (!$("voice").value) $("voice").selectedIndex = 0;
+
+  const natural = voices.filter(v => !v.group.includes(":")), simple = voices.filter(v => v.group.includes(":"));
+  $("voices").replaceChildren();
+  if (natural.length) $("voices").append(voiceColumns(natural));
+  if (simple.length) {
+    const more = document.createElement("details"), title = document.createElement("summary");
+    title.textContent = "Simpler, faster voices";
+    more.append(title, voiceColumns(simple));
+    $("voices").append(more);
+  }
+  showVoice();
 }
+
+/** A column each for American men, American women, British men and British women, names in order. */
+function voiceColumns(voices) {
+  const grid = document.createElement("div"), columns = {};
+  grid.className = "voice-columns";
+  for (const v of voices) (columns[v.group.split(": ").pop()] ||= []).push(v);
+  for (const heading of Object.keys(columns).sort()) {
+    const column = document.createElement("div"), h = document.createElement("h3");
+    column.setAttribute("role", "group");
+    column.setAttribute("aria-label", h.textContent = heading);
+    column.append(h, ...columns[heading].sort((a, b) => a.name.localeCompare(b.name)).map(v => {
+      const b = document.createElement("button");
+      b.dataset.voice = v.id;
+      b.textContent = v.name;
+      b.onclick = () => {
+        $("voices").hidePopover();
+        if ($("voice").value === v.id) return;
+        $("voice").value = v.id;
+        $("voice").onchange();
+        showVoice();
+      };
+      return b;
+    }));
+    grid.append(column);
+  }
+  return grid;
+}
+
+function showVoice() {
+  $("voice-open").textContent = $("voice").selectedOptions[0]?.text ?? "";
+  for (const b of $("voices").querySelectorAll("[data-voice]")) b.setAttribute("aria-pressed", b.dataset.voice === $("voice").value);
+}
+
+$("voices").addEventListener("beforetoggle", e => {
+  if (e.newState !== "open") return;
+  const chosen = $("voices").querySelector('[aria-pressed="true"]'), more = $("voices").querySelector("details");
+  if (more) more.open = more.contains(chosen);
+  $("voices").style.bottom = document.querySelector("footer").offsetHeight + 10 + "px";
+  $("voices").style.maxHeight = innerHeight - document.querySelector("footer").offsetHeight - 24 + "px";
+});
+$("voices").addEventListener("toggle", e => {
+  if (e.newState === "open") $("voices").querySelector('[aria-pressed="true"]')?.focus();
+});
+addEventListener("resize", () => { if ($("voices").matches(":popover-open")) $("voices").hidePopover(); });
+$("voices").addEventListener("wheel", e => e.stopPropagation(), { passive: true });
+// Arrow keys move around the columns.
+$("voices").addEventListener("keydown", e => {
+  const move = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+  if (!move) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const column = e.target.closest(".voice-columns > div");
+  if (!column) return;
+  const row = [...column.querySelectorAll("button")].indexOf(e.target);
+  const columns = [...column.parentNode.children];
+  const names = columns[columns.indexOf(column) + move[0]]?.querySelectorAll("button");
+  names?.[move[0] ? Math.min(row, names.length - 1) : row + move[1]]?.focus();
+});
 
 const route = attempt(async () => {
   const id = location.hash.slice(1);
