@@ -59,6 +59,7 @@ own license text is inside the app, next to the package.
 - pydantic_core 2.50.5: MIT
 - pydantic_extra_types 2.11.1: MIT
 - pygments 2.21.1: BSD-2-Clause
+- pypdfium2 5.16.0: BSD-3-Clause, Apache-2.0. Includes [PDFium](https://pdfium.googlesource.com/pdfium/) (BSD-3-Clause, Apache-2.0)
 - python_multipart 0.0.37: Apache-2.0
 - pyyaml 6.0.5: MIT License
 - referencing 0.37.0: MIT

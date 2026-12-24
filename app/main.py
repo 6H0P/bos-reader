@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import epub
+from . import epub, pdf
 from .engine import QwenEngine
 from .library import Library
 from .model_download import ModelDownload
@@ -31,6 +31,10 @@ class PasteIn(BaseModel):
 
 class PositionIn(BaseModel):
     position: int
+
+
+class CollectionIn(BaseModel):
+    name: str = Field(max_length=60)
 
 
 class PronunciationIn(BaseModel):
@@ -125,6 +129,9 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
             if name.lower().endswith(".epub"):
                 book = epub.parse(data)
                 return {"id": library.add(book["title"], book["author"], book["chapters"])}
+            if name.lower().endswith(".pdf"):
+                book = pdf.parse(data, name)
+                return {"id": library.add(book["title"], book["author"], book["chapters"])}
             if name.lower().endswith((".txt", ".md")):
                 try:
                     text = data.decode("utf-8-sig")
@@ -133,7 +140,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
                 return {"id": library.add(Path(name).stem, "", plain_chapters(text))}
         except ValueError as e:
             raise HTTPException(400, str(e))
-        raise HTTPException(415, "Only EPUB and plain text files work so far.")
+        raise HTTPException(415, "Only EPUB, PDF and plain text files work so far.")
 
     @app.get("/api/docs/{doc}")
     def get_doc(doc: str):
@@ -151,6 +158,13 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         if not library.set_position(doc, body.position):
             raise HTTPException(404, "No such place in that document.")
         return {"ok": True}
+
+    @app.put("/api/docs/{doc}/collection", dependencies=guard)
+    def set_collection(doc: str, body: CollectionIn):
+        name = library.set_collection(doc, clean(body.name))
+        if name is None:
+            raise HTTPException(404, "That document no longer exists.")
+        return {"collection": name}
 
     @app.delete("/api/docs/{doc}", dependencies=guard)
     def delete_doc(doc: str):

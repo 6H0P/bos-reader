@@ -37,9 +37,14 @@ def paragraphs(raw: str) -> list[str]:
 
 
 def plain_chapters(raw: str) -> list[tuple[str, list[str]]]:
+    return split_chapters(paragraphs(raw))
+
+
+def split_chapters(paras, skip=lambda p: False) -> list[tuple[str, list[str]]]:
+    """Starts a chapter at each line like "Chapter 4", except those that `skip` says are something else."""
     chapters: list[tuple[str, list[str]]] = [("Start", [])]
-    for p in paragraphs(raw):
-        if _CHAPTER.match(p):
+    for p in paras:
+        if _CHAPTER.match(p) and not skip(p):
             chapters.append((p, [p]))
         else:
             chapters[-1][1].append(p)

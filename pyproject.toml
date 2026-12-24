@@ -6,6 +6,7 @@ dependencies = [
     "fastapi>=0.168.4",
     "lxml>=6.2.1",
     "numpy>=2.5.5",
+    "pypdfium2>=5.16.0",
     "python-multipart>=0.0.37",
     "uvicorn>=0.58.0",
 ]
@@ -14,6 +15,7 @@ dependencies = [
 dev = [
     "httpx>=0.29.0",
     "pytest>=9.2.0",
+    "reportlab>=5.2.0",
 ]
 
 [tool.pytest.ini_options]

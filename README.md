@@ -5,9 +5,10 @@
 A Mac app that reads your books and articles aloud in natural voices. Everything happens on your Mac:
 your text is never sent anywhere, and nothing is filtered or censored.
 
-- Reads EPUB books, text files, and anything you paste in
+- Reads EPUB books, PDFs, text files, and anything you paste in
 - 26 natural voices, American and British
 - Highlights each sentence as it's read, and remembers your place
+- Keeps your library in collections that you name, with sorting and title search
 - Lets you fix how names are pronounced
 - Has light and dark modes, and lets you choose the background color and reading font
 
@@ -32,12 +33,17 @@ After the voice download, BOS Reader works offline.
 
 ## Using it
 
-- Paste text, or click **Open a file** and choose an EPUB or text file. Books with copy protection won't open.
+- Paste text, or click **Open a file** and choose an EPUB, PDF or text file. Books with copy protection won't open.
+- PDFs become plain flowing text, without the page numbers and repeated headings. Scanned PDFs, which are pictures of pages,
+  need to go through text recognition (OCR) first.
+- To put something in a collection, click its tag button in the library, or the tag at the top while reading. The menu
+  next to **Your library** then shows one collection at a time. Each item can be in one collection.
 - Click any sentence to start reading from there. Space plays and pauses; the left and right arrows skip a sentence.
+- Click **Options** at the bottom right to change the voice or speed.
 - For faster speeds, click **Prepare whole chapter** first so the voice can get ahead of you.
 - Click the sun and moon switch at the top right to change between light and dark. Each keeps the color you chose for it.
 - Click the gear, or press ⌘, (Command-comma), to change the background color or font.
-- If a name sounds wrong, select it, click **Pronunciation**, and spell it the way it sounds.
+- If a name sounds wrong, select it, click **Options**, then **Pronunciation**, and spell it the way it sounds.
 
 Your library is kept in `~/Library/Application Support/BOS Reader`. To uninstall, delete the app and that folder.
 
@@ -46,7 +52,7 @@ Your library is kept in `~/Library/Application Support/BOS Reader`. To uninstall
 The app is a small local web server (Python) in a native window (Swift).
 
 - `app/`: the server and page. `engine.py` runs the voices, `model_download.py` fetches the Qwen model,
-  `text.py` and `epub.py` import and clean up text, `library.py` stores documents, `speech.py` creates and caches audio.
+  `text.py`, `epub.py` and `pdf.py` import and clean up text, `library.py` stores documents, `speech.py` creates and caches audio.
 - `qwen/`: the Qwen worker process, its reference voices, and `model.json`, the pinned model files and their checksums.
 - `mac/`: the window, the icon, and `build.sh`, which makes the app and disk image in a new folder under `dist/`.
 

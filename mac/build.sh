@@ -10,7 +10,7 @@ mkdir -p "$APP/Contents/MacOS" "$RES/reader/models" "$WORK/Reader.iconset"
 PY=$(dirname "$(dirname "$(readlink -f .venv/bin/python)")")
 skip=(--exclude __pycache__ --exclude '_virtualenv.*' --exclude .DS_Store)
 rsync -a $skip --exclude /include --exclude /share --exclude /lib/python3.12/test --exclude /lib/libpython3.12.dylib "$PY/" "$RES/python/" &
-rsync -a $skip --exclude /pytest --exclude /_pytest .venv/lib/python3.12/site-packages/ "$RES/packages/" &
+rsync -a $skip --exclude /pytest --exclude /_pytest --exclude '/reportlab*' --exclude /PIL --exclude '/pillow*' --exclude '/charset_normalizer*' --exclude /pypdfium2_cli .venv/lib/python3.12/site-packages/ "$RES/packages/" &
 rsync -a $skip --exclude /qwen/.venv app qwen "$RES/reader/" &
 [[ "${1:-}" == --with-voices ]] && rsync -a --exclude '.*' models/qwen/ "$RES/reader/models/qwen/"
 wait
@@ -40,7 +40,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleName</key><string>BOS Reader</string><key>CFBundleDisplayName</key><string>BOS Reader</string>
 <key>CFBundleExecutable</key><string>BOS Reader</string><key>CFBundleIdentifier</key><string>local.bos-reader</string>
 <key>CFBundleIconFile</key><string>Reader</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.3.2</string><key>CFBundleVersion</key><string>10</string>
+<key>CFBundleShortVersionString</key><string>0.5.1</string><key>CFBundleVersion</key><string>14</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string><key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.books</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>

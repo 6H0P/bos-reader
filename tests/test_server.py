@@ -38,6 +38,27 @@ def test_paste_listen_resume_delete(ctx):
     assert c.delete(f"/api/docs/{id}").status_code == 200
     assert c.get(f"/api/docs/{id}/chapters/0").json() == []
 
+def test_collections(ctx, tmp_path):
+    _, c = ctx
+    a, b = (c.post("/api/docs/text", json={"title": t, "text": "Some words."}).json()["id"] for t in ("A", "B"))
+    put = lambda id, name: c.put(f"/api/docs/{id}/collection", json={"name": name})
+    listed = lambda: {d["title"]: d["collection"] for d in c.get("/api/docs").json()}
+    assert listed() == {"A": "", "B": ""}
+    assert put(a, "  History ").json() == {"collection": "History"}
+    assert put(b, "history").json() == {"collection": "History"}  # joins the one that's there
+    assert c.get(f"/api/docs/{b}").json()["collection"] == "History"
+    assert put(b, "").status_code == 200 and put(a, "HISTORY").json() == {"collection": "HISTORY"}
+    assert listed() == {"A": "HISTORY", "B": ""}
+    assert put("gone", "X").status_code == 404 and put(a, "x" * 61).status_code == 422
+    c.delete(f"/api/docs/{a}")
+    assert listed() == {"B": ""}
+    import sqlite3
+    with sqlite3.connect(tmp_path / "library.db") as db:
+        assert db.execute("SELECT count(*) FROM collections").fetchone()[0] == 0
+        # What 0.3 runs to add a document. It must keep working, so that going back a version is safe.
+        db.execute("INSERT INTO docs VALUES(?,?,?,?,?,0,?,?)", ("old", "Old", "", 1, 1, 1, 1))
+    assert listed() == {"B": "", "Old": ""}
+
 def test_files(ctx):
     _, c = ctx
     up = lambda name, data: c.post("/api/docs/file", files={"file": (name, data)})
@@ -46,7 +67,8 @@ def test_files(ctx):
     assert up("n.txt", "caf\xe9 time".encode("cp1252")).status_code == 200
     assert up("n.txt", b"  ").status_code == 400
     assert up("n.epub", b"junk").status_code == 400
-    assert up("n.pdf", b"x").status_code == 415
+    assert up("n.docx", b"x").status_code == 415
+    assert up("n.PDF", b"x").status_code == 400
 
 def test_other_sites_are_refused(ctx):
     _, c = ctx

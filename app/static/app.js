@@ -3,11 +3,13 @@ const audio = $("audio"), sampler = $("sampler");
 const CHARS_PER_SECOND = 17;
 const PLAY = "M7 4v16l13-8z", PAUSE = "M6 4h4v16H6zM14 4h4v16h-4z";
 
+let docs = [], collection = "";  // the library, and the collection being shown ("" for all)
 let doc = null, chapter = -1, lines = [], cur = 0, playing = false;
 let loaded = "";            // which clip the audio element holds
 let turn = 0;               // bumped on every jump, so stale async work can tell
 let listVersion = Date.now();  // changes with the pronunciation list, so old clips aren't reused
 let ahead = null;           // AbortController for sentences being prepared
+let checked = false;        // whether we know yet which those are
 let preparing = false, ready = new Set();  // sentences of this chapter with audio in this voice
 
 async function api(path, options = {}) {
@@ -44,9 +46,27 @@ async function showLibrary() {
   document.title = "BOS Reader";
   $("reader").hidden = true;
   $("library").hidden = false;
-  const docs = await api("/docs");
-  $("shelf-title").hidden = !docs.length;
-  $("shelf").replaceChildren(...docs.map(d => {
+  docs = await api("/docs");
+  showShelf();
+}
+
+const collections = () => [...new Set(docs.map(d => d.collection).filter(Boolean))].sort(byName);
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
+const plain = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+function showShelf() {
+  const names = collections();
+  if (!names.includes(collection)) collection = "";  // its last document was moved or deleted
+  $("collection").replaceChildren(new Option("All", ""), ...names.map(n => new Option(n, n)));
+  $("collection").value = collection;
+  $("shelf-head").hidden = !docs.length;
+  const words = plain($("find").value).split(/\s+/).filter(Boolean);
+  const found = docs.filter(d => (!collection || d.collection === collection) && words.every(w => plain(d.title).includes(w)));
+  if ($("sort").value !== "recent") found.sort((a, b) => byName(a.title, b.title) * ($("sort").value === "az" ? 1 : -1));
+  // The page is centered, so a list that shrinks while you type would move the search box. Hold its height until the search is cleared.
+  $("shelf").style.minHeight = words.length ? Math.max($("shelf").offsetHeight, parseFloat($("shelf").style.minHeight) || 0) + "px" : "";
+  $("shelf-note").textContent = docs.length && !found.length ? `No titles match your search${collection ? ` in ${collection}` : ""}.` : "";
+  $("shelf").replaceChildren(...found.map(d => {
     const li = document.createElement("li"), open = document.createElement("button");
     const meta = document.createElement("span"), del = document.createElement("button");
     open.className = "open";
@@ -63,10 +83,60 @@ async function showLibrary() {
       await api("/docs/" + d.id, { method: "DELETE" });
       await showLibrary();
     });
-    li.append(open, del);
+    const tag = document.createElement("button"), name = document.createElement("span");
+    tag.className = "tag";
+    name.textContent = d.collection || "Add to collection";
+    tag.append($("collect-doc").firstElementChild.cloneNode(true), name);
+    tag.title = d.collection ? `Collection: ${d.collection}` : "Add to collection";
+    tag.setAttribute("aria-label", `${tag.title}, for ${d.title}`);
+    tag.onclick = () => openCollect(d);
+    li.append(open, tag, del);
     return li;
   }));
 }
+
+$("collection").onchange = () => { collection = $("collection").value; showShelf(); };
+$("find").oninput = showShelf;
+if (["az", "za"].includes(localStorage.sort)) $("sort").value = localStorage.sort;
+$("sort").onchange = () => { localStorage.sort = $("sort").value; showShelf(); };
+function showEverything() {  // so that something just added is there on the way back
+  collection = "";
+  $("find").value = "";
+}
+
+let collecting = null;      // the document whose collection is being chosen
+function openCollect(d) {
+  collecting = d;
+  $("collect-for").textContent = `Choose where to keep "${d.title}".`;
+  $("collect-name").value = "";
+  $("collect-list").replaceChildren(...["", ...collections()].map(name => {
+    const b = document.createElement("button");
+    b.textContent = name || "None";
+    b.setAttribute("aria-pressed", name === d.collection);
+    b.onclick = () => collect(name);
+    return b;
+  }));
+  $("collect").showModal();
+}
+const collect = attempt(async name => {
+  const d = collecting;
+  d.collection = (await api(`/docs/${d.id}/collection`, send("PUT", { name }))).collection;
+  const listed = docs.find(x => x.id === d.id);
+  if (listed) listed.collection = d.collection;
+  $("collect").close();
+  if (doc) notice(d.collection ? `Added to ${d.collection}.` : "Not in a collection now.");
+  else showShelf();
+});
+$("collect-form").onsubmit = e => {
+  e.preventDefault();
+  if ($("collect-name").value.trim()) collect($("collect-name").value);
+};
+$("collect-close").onclick = () => $("collect").close();
+$("collect-doc").onclick = attempt(async () => {
+  const d = doc;
+  docs = await api("/docs");
+  if (doc === d) openCollect(d);
+});
 
 function length(chars) {
   const min = Math.max(1, Math.round(chars / CHARS_PER_SECOND / 60));
@@ -78,6 +148,7 @@ $("add").onsubmit = attempt(async e => {
   if (!$("text").value.trim()) return notice("Paste some text first.");
   const { id } = await api("/docs/text", send("POST", { title: $("title").value, text: $("text").value }));
   $("add").reset();
+  showEverything();
   location.hash = id;
 });
 
@@ -88,7 +159,9 @@ const addFile = attempt(async file => {
   $("pick").disabled = true;
   $("pick").textContent = "Opening…";
   try {
-    location.hash = (await api("/docs/file", { method: "POST", body: form })).id;
+    const { id } = await api("/docs/file", { method: "POST", body: form });
+    showEverything();
+    location.hash = id;
   } finally {
     $("pick").disabled = false;
     $("pick").textContent = "Open a file";
@@ -141,6 +214,7 @@ async function showChapter(idx, t) {
   }
   $("page").replaceChildren(...paras);
   ready = new Set();
+  checked = false;
   loadReady();
   $("chapters").value = idx;
   cancelAnimationFrame(easing);
@@ -227,6 +301,7 @@ async function loadReady(signal) {
   });
   if (doc?.id !== id || chapter !== c || $("voice").value !== v) return;
   ready = new Set(found);
+  checked = true;
   showReady();
 }
 
@@ -234,15 +309,13 @@ const allReady = () => lines.length > 0 && lines.every(s => ready.has(s.idx));
 function showReady() {
   if (!doc || !lines.length) return;
   const n = lines.filter(s => ready.has(s.idx)).length, all = n === lines.length;
-  $("prep").hidden = false;
+  $("prep").hidden = all || !checked && !preparing;  // nothing to say once the whole chapter is ready
   $("prep-bar").max = lines.length;
   $("prep-bar").value = n;
   const waiting = $("play").classList.contains("waiting") && !ready.has(cur);
-  $("prep-text").textContent = all ? "Chapter ready"
-    : waiting ? "Creating this sentence…"
+  $("prep-text").textContent = waiting ? "Creating this sentence…"
     : preparing ? `Preparing chapter: ${n} of ${lines.length} sentences`
     : `${n} of ${lines.length} sentences prepared`;
-  $("prepare").hidden = all;
   $("prepare").textContent = whole ? "Stop preparing" : "Prepare whole chapter";
 }
 $("prepare").onclick = () => {
@@ -370,7 +443,7 @@ $("back").onclick = () => location.hash = "";
 $("page").onclick = e => { if (e.target.dataset.i && !String(getSelection())) jump(+e.target.dataset.i, true); };
 $("chapters").onchange = () => jump(doc.chapters[+$("chapters").value].first, playing);
 addEventListener("keydown", e => {
-  if (!doc || $("names").open || $("prefs").open || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("button, select, input, textarea")) return;
+  if (!doc || $("names").open || $("prefs").open || $("collect").open || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("button, select, input, textarea")) return;
   if (e.key === " ") { e.preventDefault(); toggle(); }
   if (e.key === "ArrowLeft") jump(cur - 1, playing);
   if (e.key === "ArrowRight") jump(cur + 1, playing);
@@ -384,12 +457,25 @@ if ("mediaSession" in navigator) {
 }
 
 // ---------- voice and speed ----------
+function showOptions(open) {
+  $("options-panel").hidden = !open;
+  $("options").classList.toggle("open", open);
+  $("options-open").setAttribute("aria-expanded", open);
+}
+$("options-open").onclick = () => showOptions($("options-panel").hidden);
+addEventListener("pointerdown", e => { if (!e.target.closest("#options, #voices, dialog")) showOptions(false); });
+addEventListener("keydown", e => {
+  if (e.key !== "Escape" || $("options-panel").hidden || document.querySelector("dialog[open], :popover-open")) return;
+  showOptions(false);
+  $("options-open").focus();
+});
 $("voice").onchange = () => {
   localStorage.readerVoice = $("voice").value;
   sampler.pause();
   whole = false;
   ahead?.abort();
   ready = new Set();
+  checked = false;
   if (playing) jump(cur, true);
   else { loaded = ""; loadReady(); }
 };
@@ -441,6 +527,7 @@ async function namesChanged(note) {
   listVersion = Date.now();
   loaded = "";
   ready = new Set();
+  checked = false;
   if (doc) loadReady();
   $("names-note").textContent = note;
   await listNames();
@@ -533,7 +620,7 @@ $("font").onchange = () => {
 document.fonts.addEventListener("loadingdone", () => { if (doc && following) follow(); });
 
 function openPreferences() {
-  if ($("prefs").open || $("names").open) return;
+  if (document.querySelector("dialog[open]")) return;
   showBackgrounds();
   showFont();
   $("prefs").showModal();

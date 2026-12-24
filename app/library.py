@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS sentences(
   doc TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE, idx INTEGER NOT NULL,
   para INTEGER NOT NULL, ends_para INTEGER NOT NULL, text TEXT NOT NULL,
   PRIMARY KEY(doc, idx)) WITHOUT ROWID;
+-- In a table of its own so that versions from before collections can still open the library.
+CREATE TABLE IF NOT EXISTS collections(
+  doc TEXT PRIMARY KEY REFERENCES docs(id) ON DELETE CASCADE, name TEXT NOT NULL COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS pronunciations(
   word TEXT PRIMARY KEY COLLATE NOCASE, say TEXT NOT NULL);
 """
@@ -33,6 +36,8 @@ _STARTER_WORDS = [
     ("Blase Pascal", "Blez Pass-kal", "/bl\u02c8\u025bz p\u00e6sk\u02c8\u00e6l/"),
     ("Pascal", "Pass-kal", "/p\u00e6sk\u02c8\u00e6l/"),
 ]
+
+_DOCS = "SELECT docs.*, COALESCE(collections.name, '') AS collection FROM docs LEFT JOIN collections ON collections.doc=docs.id "
 
 
 class Library:
@@ -80,11 +85,11 @@ class Library:
 
     def list(self):
         with self._db() as db:
-            return [dict(r) for r in db.execute("SELECT * FROM docs ORDER BY opened DESC")]
+            return [dict(r) for r in db.execute(_DOCS + "ORDER BY opened DESC")]
 
     def get(self, doc):
         with self._db() as db:
-            row = db.execute("SELECT * FROM docs WHERE id=?", (doc,)).fetchone()
+            row = db.execute(_DOCS + "WHERE id=?", (doc,)).fetchone()
             if row is None:
                 return None
             db.execute("UPDATE docs SET opened=? WHERE id=?", (time.time(), doc))
@@ -109,6 +114,20 @@ class Library:
         with self._db() as db:
             return db.execute("UPDATE docs SET position=? WHERE id=? AND ?>=0 AND ?<sentences",
                               (idx, doc, idx, idx)).rowcount > 0
+
+    def set_collection(self, doc, name) -> str | None:
+        """Puts a document in a collection, or takes it out if the name is empty. Returns the name as stored."""
+        with self._db() as db:
+            if not db.execute("SELECT 1 FROM docs WHERE id=?", (doc,)).fetchone():
+                return None
+            if not name:
+                db.execute("DELETE FROM collections WHERE doc=?", (doc,))
+                return ""
+            # "history" joins an existing "History" instead of starting a second one.
+            same = db.execute("SELECT name FROM collections WHERE name=? AND doc<>?", (name, doc)).fetchone()
+            name = same["name"] if same else name
+            db.execute("INSERT INTO collections VALUES(?,?) ON CONFLICT(doc) DO UPDATE SET name=excluded.name", (doc, name))
+            return name
 
     def delete(self, doc) -> bool:
         with self._db() as db:

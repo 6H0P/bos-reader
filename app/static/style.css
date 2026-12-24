@@ -19,7 +19,7 @@ select, .menu { appearance: none; -webkit-appearance: none; height: 42px; paddin
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
   background-size: 6px 6px; background-position: right 18px center, right 12px center; background-repeat: no-repeat; }
 select:hover, .menu:hover { border-color: var(--accent); }
-.controls > button, .controls .menu, header button { height: 42px; padding-block: 0; }
+header button { height: 42px; padding-block: 0; }
 .menu { min-width: 130px; text-align: left; }
 button { cursor: pointer; white-space: nowrap; }
 button:hover { border-color: var(--accent); }
@@ -57,16 +57,27 @@ header { position: sticky; top: 0; display: flex; gap: 12px; align-items: center
 footer { position: fixed; inset: auto 0 0; background: var(--panel); border-top: 1px solid var(--line); }
 #bar { height: 3px; background: var(--line); }
 #fill { height: 100%; width: 0; background: var(--accent); }
-.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: center; padding: 12px 16px; }
-.controls label { color: var(--soft); font-size: 14px; }
-.controls .field { color: var(--soft); font-size: 14px; white-space: nowrap; }
-.controls select, .controls .menu { color: var(--ink); font-size: 16px; }
+/* The time left and the options sit at the edges, so the play buttons are always in the middle. */
+.controls { position: relative; display: flex; justify-content: center; padding: 12px 16px; }
 .transport { display: flex; gap: 8px; align-items: center; }
 .transport button { width: 44px; height: 44px; padding: 10px; border-radius: 50%; }
 .transport #play { width: 54px; height: 54px; padding: 13px; }
 .transport svg { display: block; fill: currentColor; }
 #play.waiting { opacity: .55; }
-#left { color: var(--soft); font-size: 14px; min-width: 11ch; }
+#left { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--soft); font-size: 14px; }
+/* Opens upward over the bar and the page, with its button staying where it is. */
+#options { position: absolute; z-index: 2; right: 16px; bottom: calc(50% - 17px); display: flex; flex-direction: column; align-items: stretch;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+#options.open { box-shadow: 0 4px 20px rgb(0 0 0 / .35); }
+#options button, #options select { height: 32px; padding-block: 0; font-size: 13px; }
+#options-open { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; border: 0; background: none; }
+#options-open svg { transition: transform .2s; }
+.open #options-open svg { transform: rotate(180deg); }
+#options-panel { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 10px; padding: 12px; border-bottom: 1px solid var(--line); color: var(--soft); }
+#options-panel button, #options-panel select { width: 100%; color: var(--ink); }
+#options-panel .menu, #options-panel select { min-width: 0; padding: 0 30px 0 10px; }
+#sample, #fix { grid-column: 1 / -1; }
+@media (prefers-reduced-motion: reduce) { #options-open svg { transition: none; } }
 #notice { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); max-width: 90vw;
   background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; z-index: 5; }
 
@@ -118,8 +129,8 @@ header::after, footer::before { content: ""; position: absolute; left: 0; right:
 header::after { top: 100%; height: 76px; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
 footer::before { bottom: 100%; height: 110px; -webkit-mask-image: linear-gradient(transparent, #000); mask-image: linear-gradient(transparent, #000); }
 #follow { z-index: 1; }
-.prefs-open { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; background: none; border-color: transparent; }
-.prefs-open:hover { background: var(--panel); border-color: var(--line); }
+.prefs-open, .icon-button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; background: none; border-color: transparent; }
+.prefs-open:hover, .icon-button:hover { background: var(--panel); border-color: var(--line); }
 #font-choice { display: block; }
 #font { display: block; width: 100%; margin-top: 10px; }
 #prefs { position: fixed; }
@@ -137,3 +148,19 @@ footer::before { bottom: 100%; height: 110px; -webkit-mask-image: linear-gradien
 .voice-columns [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 560px) { .voice-columns { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .backgrounds { grid-template-columns: repeat(3, 1fr); } }
+#shelf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 36px 0 8px; }
+#shelf-head h2 { margin: 0 4px 0 0; }
+#collection { max-width: 220px; }
+#find { flex: 1 1 150px; min-width: 0; height: 42px; padding-block: 0; appearance: none; -webkit-appearance: none; }
+#shelf-note { margin: 0; }
+#shelf-note:not(:empty) { padding: 14px 0; }
+#shelf { flex: none; }
+.tag { display: flex; align-items: center; gap: 6px; max-width: 180px; }
+.tag svg { flex: none; width: 18px; height: 18px; }
+.tag span { overflow: hidden; text-overflow: ellipsis; }
+#collect-for { overflow-wrap: anywhere; }
+#collect-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 20px; }
+#collect-list button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#collect-list [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+#collect-form { margin-bottom: 20px; }
+@media (max-width: 560px) { .tag { padding: 8px 11px; } .tag span, header .icon-button { display: none; } }

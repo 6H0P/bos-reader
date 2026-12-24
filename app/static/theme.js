@@ -13,6 +13,15 @@ const luminance = hex => channels(hex).map(c => (c /= 255) <= 0.04045 ? c / 12.9
   .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
+/** A deep shade of the same hue, for buttons and the logo on a light background. White and grays have no hue, so they get the icon's green. */
+function deepen(color) {
+  const rgb = channels(color), max = Math.max(...rgb), min = Math.min(...rgb);
+  if (max - min < 6) return "#1f4a3f";
+  // Stretch the color to full strength, soften it, then darken it until white text is easy to read on it.
+  let deep = mix(toHex(rgb.map(c => (c - min) / (max - min) * 255)), "#808080", 0.52);
+  while (contrast(deep, "#ffffff") < 7.5) deep = mix(deep, "#000000", 0.04);
+  return deep;
+}
 const isDark = color => luminance(color) < 0.3;
 
 /** Every color on the page, worked out from the background so that text stays readable on it. */
@@ -28,9 +37,8 @@ function themeFor(color) {
     return { dark, top, bg: mix(top, "#000000", 0.5), panel: mix(top, "#000000", 0.66), ink, soft: mix(ink, top, 0.15),
       line: mix(top, "#ffffff", 0.28), accent: "#f7f2e4", "on-accent": mix(top, "#000000", 0.4), mark };
   }
-  const deep = mix(color, "#12352c", 0.85);
   return { dark, top, bg: mix(top, "#8a8268", 0.12), panel: mix(top, "#ffffff", 0.65), ink, soft: mix(ink, top, 0.2),
-    line: mix(top, "#4a4536", 0.3), accent: deep, "on-accent": "#ffffff", mark: "rgb(0 0 0 / .1)" };  // see-through, so it tints whatever the background is
+    line: mix(top, "#4a4536", 0.3), accent: deepen(color), "on-accent": "#ffffff", mark: "rgb(0 0 0 / .1)" };  // see-through, so it tints whatever the background is
 }
 
 function setBackground(color) {
