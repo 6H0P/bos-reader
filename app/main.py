@@ -134,7 +134,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         try:
             if name.lower().endswith(".epub"):
                 book = epub.parse(data)
-                return {"id": library.add(book["title"], book["author"], book["chapters"], book["styles"])}
+                return {"id": library.add(book["title"], book["author"], book["chapters"], book["styles"], book["marks"])}
             if name.lower().endswith(".pdf"):
                 book = pdf.parse(data, name)
                 return {"id": library.add(book["title"], book["author"], book["chapters"])}

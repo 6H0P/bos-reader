@@ -26,6 +26,29 @@ def clean(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def printed(text: str) -> int:
+    """How many characters there are, without the spaces."""
+    return sum(not c.isspace() for c in text)
+
+
+def place(parts: list[str], marks) -> list[tuple[int, int, int, str]]:
+    """Moves marks counted in printed characters of a paragraph into its sentences: (sentence, start, end, kind)."""
+    if not marks:
+        return []
+    where = [(n, i) for n, s in enumerate(parts) for i, c in enumerate(s) if not c.isspace()]
+    out = []
+    for start, end, kind in marks:
+        if kind != "i":
+            if start < len(where):
+                out.append((*where[start], where[start][1], kind))
+            continue
+        spots = where[start:end]
+        for n in sorted({n for n, _ in spots}):
+            here = [i for m, i in spots if m == n]
+            out.append((n, here[0], here[-1] + 1, kind))
+    return out
+
+
 def paragraphs(raw: str) -> list[str]:
     raw = raw.replace("\r\n", "\n").replace("\r", "\n").strip()
     if re.search(r"\n\s*\n", raw):

@@ -7,7 +7,8 @@ from urllib.parse import unquote
 
 from lxml import etree, html
 
-from .text import clean
+from .css import Italics
+from .text import clean, printed
 
 MAX_UNPACKED = 200 * 1024 * 1024
 _SKIP = {"script", "style", "svg", "math", "head", "rt", "rp", "nav", "template"}
@@ -47,7 +48,7 @@ class _Book:
 
 
 def _tag(el) -> str:
-    return etree.QName(el).localname.lower() if isinstance(el.tag, str) else ""
+    return re.split("[}:]", el.tag)[-1].lower() if isinstance(el.tag, str) else ""
 
 
 def _find(root, name):
@@ -71,17 +72,40 @@ def _style(tag, outer) -> str:
     return "quote" if tag == "blockquote" else outer
 
 
-def _blocks(body) -> list[tuple[str, str, str]]:
-    """(tag, text, style) for each block of text, in reading order."""
-    out, buf = [], []
+def _marks(pieces) -> list[tuple[int, int, str]]:
+    """Italics ("i") and line breaks ("br", or "gap" for more than one) in a block of text.
+
+    Places are counted in printed characters, since the spacing changes as the text is cleaned up.
+    """
+    marks, at = [], 0
+    for text, italic in pieces:
+        if text is None:
+            if marks and marks[-1][0] == at and marks[-1][2] != "i":
+                marks[-1] = (at, at, "gap")
+            elif at:
+                marks.append((at, at, "br"))
+            continue
+        end = at + printed(clean(text))
+        if italic and end > at:
+            if marks and marks[-1][1:] == (at, "i"):
+                marks[-1] = (marks[-1][0], end, "i")
+            else:
+                marks.append((at, end, "i"))
+        at = end
+    return [m for m in marks if m[2] == "i" or m[0] < at]
+
+
+def _blocks(body, italics) -> list[tuple[str, str, str, list]]:
+    """(tag, text, style, marks) for each block of text, in reading order."""
+    out, buf = [], []  # buf has (text, whether it's in italics), with None as the text for a line break
 
     def flush(tag, style):
-        text = clean("".join(buf))
-        buf.clear()
+        text = clean("".join(" " if t is None else t for t, _ in buf))
         if text:
-            out.append((tag, text, style))
+            out.append((tag, text, style, _marks(buf)))
+        buf.clear()
 
-    def walk(el, block, style):
+    def walk(el, block, style, slanted):
         tag = _tag(el)
         if tag and tag not in _SKIP and not _is_note_marker(el):
             is_block = tag in _BLOCK
@@ -90,15 +114,16 @@ def _blocks(body) -> list[tuple[str, str, str]]:
             inner = tag if is_block else block
             looks = _style(tag, style) if is_block else style
             if tag == "br":
-                buf.append(" ")
-            buf.append(el.text or "")
+                buf.append((None, False))
+            slant = italics.applies(el, slanted)
+            buf.append((el.text or "", slant))
             for child in el:
-                walk(child, inner, looks)
+                walk(child, inner, looks, slant)
             if is_block:
                 flush(inner, looks)
-        buf.append(el.tail or "")
+        buf.append((el.tail or "", slanted))
 
-    walk(body, "body", "")
+    walk(body, "body", "", False)
     flush("body", "")
     return out
 
@@ -128,6 +153,23 @@ def _toc(book, opf_dir, manifest, spine) -> dict[str, str]:
     except (EpubError, etree.XMLSyntaxError):
         pass
     return titles
+
+
+def _sheets(book, page, path, seen) -> list[str]:
+    """The style sheets a page uses. `seen` keeps the ones already read. A missing one is not fatal."""
+    out = []
+    for el in page.iter("link", "style"):
+        if el.tag == "style":
+            out.append(el.text or "")
+        elif "stylesheet" in el.get("rel", "").lower().split() and el.get("href"):
+            name = _resolve(posixpath.dirname(path), el.get("href"))
+            if name not in seen:
+                try:
+                    seen[name] = book.read(name).decode("utf-8-sig", "replace")
+                except EpubError:
+                    seen[name] = ""
+            out.append(seen[name])
+    return out
 
 
 def _resolve(base, href):
@@ -173,6 +215,9 @@ def _parse(data: bytes) -> dict:
 
     chapters: list[tuple[str, list[str]]] = []
     styles: list[str] = []  # one for each paragraph, counted through the whole book
+    marks: list[list] = []  # the same
+    seen: dict[str, str] = {}
+    rules: dict[tuple, Italics] = {}
     for ref in _find(spines[0], "itemref"):
         item = manifest.get(ref.get("idref"))
         if not item or ref.get("linear") == "no" or "nav" in item["props"].split():
@@ -189,16 +234,21 @@ def _parse(data: bytes) -> dict:
         text = re.sub(r"^\s*\ufeff?\s*<\?xml[^>]*\?>", "", text)
         # The HTML parser would read XHTML's <title/> as an unclosed tag.
         text = re.sub(r"<(title|script|style|a|p|div|span|i|b|em)(\s[^<>]*)?/>", r"<\1\2></\1>", text)
-        body = html.document_fromstring(text).find("body")
+        page = html.document_fromstring(text)
+        body = page.find("body")
         if body is None:
             continue
-        blocks = _blocks(body)
+        sheets = tuple(_sheets(book, page, item["path"], seen))
+        if sheets not in rules:
+            rules[sheets] = Italics(sheets)
+        blocks = _blocks(body, rules[sheets])
         if not blocks:
             continue
-        heading = next((t for tag, t, _ in blocks if tag in ("h1", "h2", "h3")), "")
+        heading = next((t for tag, t, *_ in blocks if tag in ("h1", "h2", "h3")), "")
         title = toc.get(item["path"]) or heading
-        paras = [t for _, t, _ in blocks]
-        styles.extend(s for _, _, s in blocks)
+        paras = [b[1] for b in blocks]
+        styles.extend(b[2] for b in blocks)
+        marks.extend(b[3] for b in blocks)
         if title or not chapters:
             chapters.append((title or "Start", paras))
         else:
@@ -206,4 +256,5 @@ def _parse(data: bytes) -> dict:
             chapters[-1][1].extend(paras)
     if not chapters:
         raise EpubError("No readable text was found in this EPUB. It may contain only images.")
-    return {"title": meta("title") or "Untitled", "author": meta("creator"), "chapters": chapters, "styles": styles}
+    return {"title": meta("title") or "Untitled", "author": meta("creator"), "chapters": chapters,
+            "styles": styles, "marks": marks}

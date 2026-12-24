@@ -83,6 +83,31 @@ def test_styles(ctx, tmp_path):
     assert styles() == [""] * 5
     assert c.delete(f"/api/docs/{id}").status_code == 200
 
+def test_marks_and_importing_again(ctx, tmp_path):
+    _, c = ctx
+    body = "<html><body><h2>Sub</h2><p>A line that <i>goes on</i> and on,<br/>then another long line. <i>Next</i> comes one more sentence.</p></body></html>"
+    up = lambda body: c.post("/api/docs/file", files={"file": ("b.epub", make_epub(body=body))}).json()["id"]
+    lines = lambda: c.get(f"/api/docs/{id}/chapters/0").json()
+    id = up(body)
+    assert [s["marks"] for s in lines()][:3] == [[], [[12, 19, "i"], [28, 28, "br"]], [[0, 4, "i"]]]
+    c.put(f"/api/docs/{id}/position", json={"position": 2})
+    c.put(f"/api/docs/{id}/title", json={"title": "Mine"})
+    import sqlite3
+    with sqlite3.connect(tmp_path / "library.db") as db:
+        db.execute("DELETE FROM marks")
+        db.execute("DELETE FROM styles")
+    before = lines()
+    assert not any(s["marks"] or s["style"] for s in before)
+    assert up(body) == id  # the same words, so the copy that's here is improved
+    assert lines()[0]["style"] == "heading" and lines()[1]["marks"]
+    assert [s["text"] for s in lines()] == [s["text"] for s in before]
+    d = c.get(f"/api/docs/{id}").json()
+    assert (d["position"], d["title"], len(c.get("/api/docs").json())) == (2, "Mine", 1)
+    assert up(body.replace("another", "a different")) != id
+    c.delete(f"/api/docs/{id}")
+    with sqlite3.connect(tmp_path / "library.db") as db:
+        assert db.execute("SELECT count(*) FROM marks WHERE doc=?", (id,)).fetchone()[0] == 0
+
 def test_other_sites_are_refused(ctx):
     _, c = ctx
     assert c.post("/api/docs/text", json={"text": "x"}, headers={"X-Reader": ""}).status_code == 403

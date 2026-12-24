@@ -259,6 +259,27 @@ const chapterOf = i => doc.chapters.findLast(c => c.first <= i && c.count).idx;
 
 const TAGS = { title: "h2", heading: "h3", quote: "blockquote" };  // anything else is a plain paragraph
 
+/** Puts a sentence in the paragraph `p`, with its italics and line breaks. */
+function addSentence(p, s) {
+  const span = document.createElement("span"), chars = [...s.text];  // whole characters, as the server counts them
+  let at = 0;
+  const textTo = end => { const text = chars.slice(at, end).join(""); at = end; return text; };
+  for (const [start, end, kind] of s.marks) {
+    span.append(textTo(start));
+    if (kind === "i") {
+      const slanted = document.createElement("i");
+      slanted.append(textTo(end));
+      span.append(slanted);
+    } else {
+      // A break before the first word goes outside the sentence, so the highlight starts on the new line.
+      for (let n = kind === "gap" ? 2 : 1; n; n--) (start ? span : p).append(document.createElement("br"));
+    }
+  }
+  span.append(textTo(chars.length));
+  span.dataset.i = s.idx;
+  p.append(span, " ");
+}
+
 async function showChapter(idx, t) {
   const rows = await api(`/docs/${doc.id}/chapters/${idx}`);
   if (t !== turn) return false;
@@ -268,10 +289,7 @@ async function showChapter(idx, t) {
   let last = null, p;
   for (const s of rows) {
     if (s.para !== last) { paras.push(p = document.createElement(TAGS[s.style] || "p")); last = s.para; }
-    const span = document.createElement("span");
-    span.textContent = s.text;
-    span.dataset.i = s.idx;
-    p.append(span, " ");
+    addSentence(p, s);
   }
   $("page").replaceChildren(...paras);
   ready = new Set();
@@ -548,7 +566,10 @@ $("play").onclick = toggle;
 $("prev").onclick = () => jump(cur - 1, playing);
 $("next").onclick = () => jump(cur + 1, playing);
 $("back").onclick = () => location.hash = "";
-$("page").onclick = e => { if (e.target.dataset.i && !String(getSelection())) jump(+e.target.dataset.i, true); };
+$("page").onclick = e => {
+  const span = e.target.closest("[data-i]");
+  if (span && !String(getSelection())) jump(+span.dataset.i, true);
+};
 $("chapters").onchange = () => jump(doc.chapters[+$("chapters").value].first, playing);
 addEventListener("keydown", e => {
   if (!doc || $("names").open || $("prefs").open || $("collect").open || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("button, select, input, textarea")) return;
@@ -641,7 +662,7 @@ async function namesChanged(note) {
   await listNames();
 }
 $("fix").onclick = inDialog(async () => {
-  const picked = String(getSelection()).trim();
+  const picked = String(getSelection()).replace(/\s+/g, " ").trim();
   stop();
   $("name-form").reset();
   $("names-note").textContent = "";

@@ -1,7 +1,7 @@
 import io, zipfile
 import pytest
 from app import epub
-from app.text import for_speech, paragraphs, plain_chapters, sentences
+from app.text import for_speech, paragraphs, place, plain_chapters, sentences
 
 LONG = "This one is a long enough sentence to stand alone."
 
@@ -64,6 +64,32 @@ def test_epub_styles():
     assert list(zip(paras, book["styles"], strict=True)) == [
         ("One", "title"), ("Plain.", ""), ("Sub", "heading"), ("Loose", "quote"), ("Quoted.", "quote"), ("More.", "quote"),
         ("after", ""), ("Small", "heading"), ("text", ""), ("Continued.", ""), ("Line two", "")]
+
+def test_epub_marks():
+    def marks(inner, css=""):
+        book = epub.parse(make_epub(body=f"<html><head><style>{css}</style></head><body>{inner}</body></html>"))
+        out = []
+        for (start, end, kind) in book["marks"][0]:
+            letters = "".join(book["chapters"][0][1][0].split())
+            out.append(letters[start:end] if kind == "i" else (kind, letters[start:start + 3]))
+        return out
+    assert marks("<p>The <i>Iliad</i> <em>now</em>, and  ﬁne <cite>ﬂow</cite>.</p>") == ["Iliadnow", "flow"]
+    assert marks("<p><br/>One<br/>two<br/><br/> three<br/></p>") == [("br", "two"), ("gap", "thr")]
+    assert marks("<p><i>One<br/>two</i></p>") == ["One", ("br", "two"), "two"]
+    css = "/* x */ @import url(a.css); .it, p.q > b {font-style: italic} span.it.no {font-style:normal} em.plain{font: 1em serif}"
+    assert marks('<p>a <span class="it">bcd <span class="it no">ef</span> gh</span> i</p>', css) == ["bcd", "gh"]
+    assert marks('<p class="q">a <b>bc</b> <em class="plain">de</em></p>', css) == ["bc"]
+    assert marks('<p>a <b>bc</b> <span style="font-style: oblique">de</span></p>', css) == ["de"]
+
+def test_epub_prefixed_tags():
+    body = "<html><body><p>Words.</p><svg:svg xmlns:svg='x'><svg:text>Hidden</svg:text></svg:svg></body></html>"
+    assert epub.parse(make_epub(body=body))["chapters"][0][1][0] == "Words."
+
+def test_place():
+    parts = ["One two.", "Three 😀 four."]
+    assert place(parts, [(3, 9, "i"), (7, 7, "br"), (12, 13, "i"), (99, 99, "br")]) == [
+        (0, 4, 8, "i"), (1, 0, 2, "i"), (1, 0, 0, "br"), (1, 6, 7, "i")]
+    assert place(parts, []) == []
 
 def test_epub_failures():
     with pytest.raises(epub.EpubError, match="valid EPUB"):

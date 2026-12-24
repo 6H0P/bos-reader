@@ -4,7 +4,7 @@ import time
 import uuid
 from contextlib import contextmanager
 
-from .text import sentences
+from .text import place, sentences
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS docs(
@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS collections(
 CREATE TABLE IF NOT EXISTS styles(
   doc TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE, para INTEGER NOT NULL,
   style TEXT NOT NULL, PRIMARY KEY(doc, para)) WITHOUT ROWID;
+-- Italics ('i') and line breaks ('br', or 'gap' for an empty line) in a sentence. The text itself stays plain.
+CREATE TABLE IF NOT EXISTS marks(
+  doc TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE, idx INTEGER NOT NULL,
+  start INTEGER NOT NULL, end INTEGER NOT NULL, kind TEXT NOT NULL,
+  PRIMARY KEY(doc, idx, start, kind)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS pronunciations(
   word TEXT PRIMARY KEY COLLATE NOCASE, say TEXT NOT NULL);
 """
@@ -66,14 +71,20 @@ class Library:
         finally:
             db.close()
 
-    def add(self, title, author, chapters, styles=()) -> str:
-        """`styles` has one entry for each paragraph of the whole document, empty for plain text."""
+    def add(self, title, author, chapters, styles=(), marks=()) -> str:
+        """`styles` and `marks` have one entry for each paragraph of the whole document, empty for plain text.
+
+        With `marks`, a document that's already here with exactly the same text gets the new
+        looks and keeps its place, title and collection, instead of being added twice.
+        """
         doc, now = uuid.uuid4().hex, time.time()
-        chapter_rows, rows, para_no, chars = [], [], 0, 0
+        chapter_rows, rows, mark_rows, para_no, chars = [], [], [], 0, 0
         for c, (name, paras) in enumerate(chapters):
             first, before = len(rows), chars
             for p in paras:
                 parts = sentences(p)
+                if marks:
+                    mark_rows += [(len(rows) + n, *mark) for n, *mark in place(parts, marks[para_no])]
                 for i, s in enumerate(parts):
                     rows.append((doc, len(rows), para_no, i == len(parts) - 1, s))
                     chars += len(s)
@@ -82,12 +93,32 @@ class Library:
         if not rows:
             raise ValueError("There's no text to read.")
         with self._db() as db:
-            db.execute("INSERT INTO docs VALUES(?,?,?,?,?,0,?,?)",
-                       (doc, title, author, now, now, len(rows), chars))
-            db.executemany("INSERT INTO chapters VALUES(?,?,?,?,?,?)", chapter_rows)
-            db.executemany("INSERT INTO sentences VALUES(?,?,?,?,?)", rows)
+            same = self._same(db, chapter_rows, rows, chars) if marks else None
+            if same:
+                doc = same
+                db.execute("DELETE FROM styles WHERE doc=?", (doc,))
+                db.execute("DELETE FROM marks WHERE doc=?", (doc,))
+            else:
+                db.execute("INSERT INTO docs VALUES(?,?,?,?,?,0,?,?)",
+                           (doc, title, author, now, now, len(rows), chars))
+                db.executemany("INSERT INTO chapters VALUES(?,?,?,?,?,?)", chapter_rows)
+                db.executemany("INSERT INTO sentences VALUES(?,?,?,?,?)", rows)
             db.executemany("INSERT INTO styles VALUES(?,?,?)", [(doc, n, s) for n, s in enumerate(styles) if s])
+            db.executemany("INSERT INTO marks VALUES(?,?,?,?,?)", [(doc, *m) for m in mark_rows])
         return doc
+
+    @staticmethod
+    def _same(db, chapter_rows, rows, chars) -> str | None:
+        """The document last opened that has exactly this text, if there is one."""
+        for (doc,) in db.execute("SELECT id FROM docs WHERE sentences=? AND chars=? ORDER BY opened DESC",
+                                 (len(rows), chars)).fetchall():
+            old = db.execute("SELECT idx,title,first,count,chars_before FROM chapters WHERE doc=? ORDER BY idx", (doc,))
+            if [tuple(r) for r in old] != [r[1:] for r in chapter_rows]:
+                continue
+            old = db.execute("SELECT idx,para,ends_para,text FROM sentences WHERE doc=? ORDER BY idx", (doc,))
+            if [tuple(r) for r in old] == [r[1:] for r in rows]:
+                return doc
+        return None
 
     def list(self):
         with self._db() as db:
@@ -105,12 +136,18 @@ class Library:
 
     def chapter(self, doc, idx):
         with self._db() as db:
-            return [dict(r) for r in db.execute(
+            rows = [dict(r) for r in db.execute(
                 "SELECT s.idx, s.para, s.ends_para, s.text, COALESCE(y.style, '') AS style "
                 "FROM sentences s JOIN chapters c ON c.doc=s.doc "
                 "LEFT JOIN styles y ON y.doc=s.doc AND y.para=s.para "
                 "WHERE s.doc=? AND c.idx=? AND s.idx>=c.first AND s.idx<c.first+c.count "
                 "ORDER BY s.idx", (doc, idx))]
+            marks = {}
+            if rows:
+                for i, *mark in db.execute("SELECT idx, start, end, kind FROM marks WHERE doc=? AND idx BETWEEN ? AND ? "
+                                           "ORDER BY idx, start, kind", (doc, rows[0]["idx"], rows[-1]["idx"])):
+                    marks.setdefault(i, []).append(mark)
+            return [{**r, "marks": marks.get(r["idx"], [])} for r in rows]
 
     def sentence(self, doc, idx):
         with self._db() as db:

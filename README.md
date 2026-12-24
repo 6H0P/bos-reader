@@ -7,7 +7,7 @@ your text is never sent anywhere, and nothing is filtered or censored.
 
 - Reads EPUB books, PDFs, text files, and anything you paste in
 - 26 natural voices, American and British
-- Shows headings and quotations from EPUB books in their own style
+- Shows headings, quotations, italics and lines of poetry from EPUB books as they were meant to look
 - Highlights each sentence as it's read, and remembers your place
 - Keeps your library in collections that you name, with sorting and title search
 - Lets you fix how names are pronounced
@@ -36,6 +36,7 @@ After the voice download, BOS Reader works offline.
 ## Using it
 
 - Paste text, or click **Import** and choose an EPUB, PDF or text file. Books with copy protection won't open.
+- After an update that shows books better, import an EPUB again to improve the copy you have. You keep your place.
 - PDFs become plain flowing text, without the page numbers and repeated headings. Scanned PDFs, which are pictures of pages,
   need to go through text recognition (OCR) first.
 - To rename something, point at it in the library and click the pencil. Your original file isn't changed.
