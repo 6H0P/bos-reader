@@ -84,6 +84,7 @@
       <progress id="prep-bar" aria-labelledby="prep-text"></progress>
       <span id="prep-text"></span>
       <button id="prepare"></button>
+      <button id="fold" aria-controls="prep"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4.5 8.5L12 16l7.5-7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div id="bar"><div id="fill"></div></div>
     <div class="controls">
@@ -148,6 +149,11 @@
   <button id="collect-close" class="close" title="Close" aria-label="Close">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 </dialog>
+<div id="menu" popover="manual" role="menu" aria-label="Selected text"></div>
+<div id="define" popover role="dialog" aria-labelledby="define-word">
+  <p><strong id="define-word"></strong> <span id="define-said"></span></p>
+  <div id="define-body" tabindex="0"></div>
+</div>
 <div id="voices" popover role="dialog" aria-label="Choose a voice"></div>
 <dialog id="prefs" aria-labelledby="prefs-title">
   <h2 id="prefs-title">Preferences</h2>

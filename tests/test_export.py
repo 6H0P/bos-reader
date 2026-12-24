@@ -56,3 +56,31 @@ def test_export_can_be_cancelled_and_fail(ctx, tmp_path):
 def test_file_names():
     assert file_name("../a: b?\n") == "a b.m4a" and file_name("...") == "Chapter.m4a"
     assert file_name("Pensées") == "Pensées.m4a" and file_name("So on,…") == "So on,.m4a" and len(file_name("x" * 500)) < 130
+
+def test_export_and_read_part_of_a_chapter(ctx):
+    e, c = ctx
+    text = "The first sentence is long enough to stand alone. The second sentence is long enough as well. The third one is the last."
+    id = c.post("/api/docs/text", json={"title": "Book", "text": text}).json()["id"]
+    url = f"/api/docs/{id}/chapters/0/export?voice=v"
+    assert c.post(url + "&first=0&begin=4&last=1&end=19").json()["part"] is True
+    s = wait(c)
+    assert s["state"] == "done" and s["total"] == 2 and s["name"] == "Book - first sentence is long enough to stand alone.m4a"
+    assert e.calls == ["first sentence is long enough to stand alone.", "The second sentence"]
+    assert c.get(f"/api/docs/{id}/audio/1?voice=v&end=19").status_code == 200 and len(e.calls) == 2  # already made
+    c.get(f"/api/docs/{id}/audio/2?voice=v&begin=0&end=999")
+    c.get(f"/api/docs/{id}/audio/2?voice=v")
+    assert e.calls[2:] == ["The third one is the last."]  # all of a sentence is the same as the sentence
+    assert c.post(url + "&first=7&last=9").status_code == 400
+    assert c.post(url + "&first=0&begin=48&last=0").status_code == 400  # only a full stop
+
+def test_dictionary(ctx):
+    from app.dictionary import layout
+    found = layout("grace grās | ɡrās |") ; assert found["lines"]
+    found = layout("rejoice re·joice | rəˈjois | verb 1 [no object] feel joy: in 2 places. • show it. 2 cause joy. ORIGIN Middle English.")
+    assert (found["word"], found["said"]) == ("rejoice", "rəˈjois")
+    assert [(x["kind"], x["text"]) for x in found["lines"]] == [
+        ("text", "verb"), ("meaning", "1 [no object] feel joy: in 2 places."), ("more", "show it."), ("meaning", "2 cause joy."),
+        ("section", "Origin"), ("text", "Middle English.")]
+    _, c = ctx
+    assert c.get("/api/define", params={"word": "rejoiced"}).json()["word"] == "rejoice"
+    assert c.get("/api/define", params={"word": "zzxq"}).status_code == 404 and c.get("/api/define?word=").status_code == 422

@@ -1,4 +1,4 @@
-"""Save a chapter as one M4A file, in the background and one chapter at a time."""
+"""Save a chapter, or part of one, as an M4A file, in the background and one at a time."""
 import re
 import shutil
 import subprocess
@@ -30,7 +30,7 @@ class Export:
             return dict(self._job)
 
     def start(self, clips, voice, name, **about):
-        """`clips` is [(spoken text, whether it ends a paragraph)]. False if another chapter is still being exported."""
+        """`clips` is [(spoken text, whether it ends a paragraph)]. False if something else is still being exported."""
         with self._lock:
             if self._job["state"] == "working":
                 return False

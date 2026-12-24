@@ -10,6 +10,7 @@ let turn = 0;               // bumped on every jump, so stale async work can tel
 let listVersion = Date.now();  // changes with the pronunciation list, so old clips aren't reused
 let ahead = null;           // AbortController for sentences being prepared
 let checked = false;        // whether we know yet which those are
+let passage = null;         // a highlighted part being read by itself: {parts: [{i, begin, end}], back: the place to return to}
 let preparing = false, ready = new Set();  // sentences of this chapter with audio in this voice
 
 async function api(path, options = {}) {
@@ -40,6 +41,7 @@ const attempt = fn => async (...args) => { try { await fn(...args); } catch (e) 
 // ---------- library ----------
 async function showLibrary() {
   whole = false;
+  passage = null;
   stop();
   turn++;
   doc = null;
@@ -240,6 +242,7 @@ addEventListener("drop", e => {
 // ---------- reading ----------
 async function openDoc(id) {
   whole = false;
+  passage = null;
   stop();
   const t = ++turn, found = await api("/docs/" + id);
   if (t !== turn) return;
@@ -321,11 +324,14 @@ async function goTo(i, play, steer = true) {
   if (steer || following && Math.abs(scrollY - at) <= 2) follow();
   else follow(false);
   if (!play && whole) prepareAhead(t);
-  api(`/docs/${doc.id}/position`, send("PUT", { position: i })).catch(e => notice(e.message));
+  if (!passage) api(`/docs/${doc.id}/position`, send("PUT", { position: i })).catch(e => notice(e.message));
   if (play) startClip(t);
 }
 
-function clipUrl(i) { return `/api/docs/${doc.id}/audio/${i}?voice=${encodeURIComponent($("voice").value)}&list=${listVersion}`; }
+function clipUrl(i) {
+  const part = passage?.parts.find(p => p.i === i), only = part ? `&begin=${part.begin}&end=${part.end}` : "";
+  return `/api/docs/${doc.id}/audio/${i}?voice=${encodeURIComponent($("voice").value)}${only}&list=${listVersion}`;
+}
 
 function startClip(t = turn) {
   const url = clipUrl(cur);
@@ -349,6 +355,13 @@ let whole = false;
 async function prepareAhead(t = turn) {
   ahead?.abort();
   const mine = ahead = new AbortController();
+  if (passage) {
+    for (const p of passage.parts.filter(p => p.i > cur)) {
+      if (t !== turn || mine.signal.aborted || !passage) return;
+      if (!(await fetch(clipUrl(p.i) + "&prepare=true", { signal: mine.signal }).catch(() => null))?.ok) return;  // playing will say what's wrong
+    }
+    return;
+  }
   const start = playing ? cur + 1 : cur;
   preparing = true;
   showReady();
@@ -399,18 +412,34 @@ function showReady() {
     : preparing ? `Preparing chapter: ${n} of ${lines.length} sentences`
     : `${n} of ${lines.length} sentences prepared`;
   $("prepare").textContent = whole ? "Stop preparing" : "Prepare whole chapter";
+  showFold();
   if (!exporting) return;
   $("prep").hidden = false;
   $("prep-bar").max = exporting.total;
   $("prep-bar").value = exporting.done;
-  const here = exporting.doc === doc.id && exporting.chapter === chapter ? "chapter" : "another chapter";
+  const here = exporting.part ? "selection" : exporting.doc === doc.id && exporting.chapter === chapter ? "chapter" : "another chapter";
   $("prep-text").textContent = exporting.done < exporting.total
     ? `Exporting ${here}: ${exporting.done} of ${exporting.total} sentences` : `Exporting ${here}: making the file…`;
   $("prepare").textContent = "Cancel export";
 }
 
+/** The strip with the Prepare button can be folded away. An export always shows it, so you can follow or cancel it. */
+function showFold() {
+  const folded = !!localStorage.folded && !exporting;
+  $("prep").classList.toggle("folded", folded);
+  $("fold").hidden = !!exporting;
+  $("fold").setAttribute("aria-expanded", !folded);
+  $("fold").title = folded ? "Show chapter preparation" : "Hide";
+  $("fold").setAttribute("aria-label", folded ? "Show chapter preparation" : "Hide chapter preparation");
+}
+$("fold").onclick = () => {
+  if (localStorage.folded) delete localStorage.folded;
+  else localStorage.folded = "yes";
+  showFold();
+};
+
 // ---------- exporting ----------
-let exporting = null;  // the server's report on the chapter being made into a file
+let exporting = null;  // the server's report on what's being made into a file
 async function watchExport() {
   let misses = 0;
   while (exporting) {
@@ -419,20 +448,24 @@ async function watchExport() {
     if (!exporting) return;
     if (!now && ++misses < 5) continue;
     if (now?.state === "working") { misses = 0; exporting = now; showReady(); continue; }
+    const what = exporting.part ? "selection" : "chapter";
     exporting = null;
     if (now?.state === "done") {
       const link = document.createElement("a");
       link.href = `/api/export/${now.id}`;
       link.download = now.name;
       link.click();
-    } else if (now?.state !== "idle") notice("Couldn't export the chapter. Try again.");
+    } else if (now?.state !== "idle") notice(`Couldn't export the ${what}. Try again.`);
     if (doc) { showReady(); loadReady(); }
   }
 }
-$("export").onclick = attempt(async () => {
+$("export").onclick = () => startExport();
+/** Exports the chapter, or only the `parts` of it that are given. */
+const startExport = attempt(async parts => {
   if (voiceless()) return;
-  if (exporting) return notice("Another chapter is still being exported.");
-  exporting = await api(`/docs/${doc.id}/chapters/${chapter}/export?voice=${encodeURIComponent($("voice").value)}`, { method: "POST" });
+  if (exporting) return notice("Something else is still being exported.");
+  const only = parts ? `&first=${parts[0].i}&begin=${parts[0].begin}&last=${parts.at(-1).i}&end=${parts.at(-1).end}` : "";
+  exporting = await api(`/docs/${doc.id}/chapters/${chapter}/export?voice=${encodeURIComponent($("voice").value)}${only}`, { method: "POST" });
   showOptions(false);
   showReady();
   watchExport();
@@ -591,10 +624,20 @@ function toggle() {
   startClip();
 }
 
-audio.onplaying = () => { $("play").classList.remove("waiting"); ready.add(cur); showReady(); };
+audio.onplaying = () => { $("play").classList.remove("waiting"); if (!passage) ready.add(cur); showReady(); };
 audio.onended = attempt(async () => {
   if (!playing) return;
   loaded = "";
+  if (passage && !passage.parts.some(p => p.i > cur)) {
+    // Done: stop, and keep the place you were reading before.
+    cur = passage.back;
+    passage = null;
+    setPlaying(false);
+    highlight();
+    follow(false);
+    loadReady();
+    return;
+  }
   if (cur + 1 < doc.sentences) await goTo(cur + 1, true, false);
   else setPlaying(false);
 });
@@ -605,14 +648,14 @@ audio.onerror = () => {
   notice("Couldn't create the speech for this sentence. Press play to try again.");
 };
 
-const jump = attempt((i, play) => goTo(i, play));
+const jump = attempt((i, play) => { passage = null; return goTo(i, play); });
 $("play").onclick = toggle;
 $("prev").onclick = () => jump(cur - 1, playing);
 $("next").onclick = () => jump(cur + 1, playing);
 $("back").onclick = () => location.hash = "";
 $("page").onclick = e => {
   const span = e.target.closest("[data-i]");
-  if (span && !String(getSelection())) jump(+span.dataset.i, true);
+  if (span && !closing && !String(getSelection())) jump(+span.dataset.i, true);
 };
 $("chapters").onchange = () => jump(doc.chapters[+$("chapters").value].first, playing);
 addEventListener("keydown", e => {
@@ -627,6 +670,132 @@ if ("mediaSession" in navigator) {
   on("pause", () => playing && stop());
   on("previoustrack", () => jump(cur - 1, playing));
   on("nexttrack", () => jump(cur + 1, playing));
+}
+
+// ---------- right-click menu ----------
+const WORD = /[\p{L}\p{N}\p{M}'’-]/u;
+
+/** The highlighted text as parts of sentences, stretched to whole words. Characters are counted the way the server does. */
+function partsOf(range) {
+  const parts = [];
+  for (const span of $("page").querySelectorAll("[data-i]")) {
+    if (!range.intersectsNode(span)) continue;
+    const chars = [...span.textContent], before = (node, offset) => {
+      const r = document.createRange();
+      r.selectNodeContents(span);
+      r.setEnd(node, offset);
+      return [...r.toString()].length;
+    };
+    let begin = span.contains(range.startContainer) ? before(range.startContainer, range.startOffset) : 0;
+    let end = span.contains(range.endContainer) ? before(range.endContainer, range.endOffset) : chars.length;
+    while (begin < end && !WORD.test(chars[begin])) begin++;
+    while (end > begin && !WORD.test(chars[end - 1])) end--;
+    if (begin >= end) continue;
+    while (begin && WORD.test(chars[begin - 1])) begin--;
+    while (end < chars.length && WORD.test(chars[end])) end++;
+    // Take the punctuation around it too: all that's left at either end, or else what's right after the last word.
+    if (!chars.slice(0, begin).some(c => WORD.test(c))) begin = 0;
+    while (end < chars.length && !WORD.test(chars[end]) && chars[end].trim()) end++;
+    if (!chars.slice(end).some(c => WORD.test(c))) end = chars.length;
+    parts.push({ i: +span.dataset.i, begin, end });
+  }
+  return parts;
+}
+
+function wordAt(x, y) {
+  const at = document.caretRangeFromPoint(x, y), node = at?.startContainer;
+  if (node?.nodeType !== Node.TEXT_NODE || !$("page").contains(node)) return "";
+  const text = node.data;
+  let begin = at.startOffset, end = begin;
+  while (begin && WORD.test(text[begin - 1])) begin--;
+  while (end < text.length && WORD.test(text[end])) end++;
+  return text.slice(begin, end).replace(/^['’-]+|['’-]+$/g, "");
+}
+
+function readPassage(parts) {
+  if (voiceless()) return;
+  sampler.pause();
+  const back = passage?.back ?? cur;
+  passage = { parts, back };
+  loaded = "";
+  attempt(goTo)(parts[0].i, true, false);
+}
+
+// A right click selects the word under it before the menu is asked for, so look at what was highlighted first.
+let highlighted = null;
+$("page").addEventListener("mousedown", e => {
+  if (e.button !== 2 && !e.ctrlKey) return;
+  const s = getSelection(), range = s.rangeCount && !s.isCollapsed ? s.getRangeAt(0).cloneRange() : null;
+  const under = r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  highlighted = range && [...range.getClientRects()].some(under) ? range : null;
+}, true);
+
+$("page").addEventListener("contextmenu", e => {
+  const span = e.target.closest("[data-i]"), range = highlighted;
+  highlighted = null;
+  const parts = range ? partsOf(range) : span ? [{ i: +span.dataset.i, begin: 0, end: [...span.textContent].length }] : [];
+  if (!parts.length) return;
+  e.preventDefault();
+  const text = range ? String(range).replace(/\s+/g, " ").trim() : "", what = range ? "selection" : "sentence";
+  const word = text && text.split(" ").length <= 4 && text.length <= 60 ? text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") : wordAt(e.clientX, e.clientY);
+  const items = [[`Read ${what}`, () => readPassage(parts)], [`Export ${what} as M4A`, () => startExport(parts)]];
+  if (word) items.push([`Look up “${word}”`, () => lookUp(word, e.clientX, e.clientY)]);
+  if (range) items.push(["Copy", () => navigator.clipboard.writeText(text)]);
+  $("menu").replaceChildren(...items.map(([label, run]) => {
+    const b = document.createElement("button");
+    b.setAttribute("role", "menuitem");
+    b.textContent = label;
+    b.onclick = () => { $("menu").hidePopover(); attempt(run)(); };
+    return b;
+  }));
+  showAt($("menu"), e.clientX, e.clientY);
+  $("menu").firstChild.focus({ focusVisible: false });
+  if (range) { getSelection().removeAllRanges(); getSelection().addRange(range); }  // moving the focus can clear it
+});
+
+/** Opens a panel at a point, or to the other side of it where there's no room. */
+function showAt(panel, x, y) {
+  panel.showPopover();
+  const { width, height } = panel.getBoundingClientRect(), edge = 8;
+  panel.style.left = Math.max(edge, x + width + edge > innerWidth ? x - width : x) + "px";
+  panel.style.top = Math.max(edge, Math.min(y, innerHeight - height - edge)) + "px";
+}
+$("menu").addEventListener("keydown", e => {
+  const move = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...$("menu").children];
+  if (move) { e.preventDefault(); all.at((all.indexOf(document.activeElement) + move) % all.length).focus(); }
+});
+$("menu").addEventListener("contextmenu", e => e.preventDefault());
+// The menu closes itself, because in Safari's engine letting go of the right button would count as clicking away from it.
+addEventListener("keydown", e => {
+  if (!["Escape", "Tab"].includes(e.key) || !$("menu").matches(":popover-open")) return;
+  e.preventDefault();
+  $("menu").hidePopover();
+});
+addEventListener("blur", () => $("menu").matches(":popover-open") && $("menu").hidePopover());
+// A click that closes the menu or the dictionary does only that. It doesn't start reading where it landed.
+let closing = false;
+addEventListener("pointerdown", e => {
+  closing = ["menu", "define"].some(id => $(id).matches(":popover-open") && !$(id).contains(e.target));
+  if (closing && $("menu").matches(":popover-open")) $("menu").hidePopover();
+}, true);
+for (const id of ["menu", "define"]) {
+  addEventListener("resize", () => $(id).matches(":popover-open") && $(id).hidePopover());
+  // Scrolling by hand closes them. The page moving along by itself doesn't.
+  addEventListener("wheel", e => $(id).matches(":popover-open") && !$(id).contains(e.target) && $(id).hidePopover(), { passive: true });
+}
+
+async function lookUp(word, x, y) {
+  const found = await api("/define?word=" + encodeURIComponent(word));
+  $("define-word").textContent = found.word || word;
+  $("define-said").textContent = found.said;
+  $("define-body").replaceChildren(...found.lines.map(({ kind, text }) => {
+    const line = document.createElement(kind === "section" ? "h3" : "p");
+    line.className = kind;
+    line.textContent = text;
+    return line;
+  }));
+  showAt($("define"), x, y);
+  $("define-body").scrollTop = 0;
 }
 
 // ---------- voice and speed ----------
@@ -649,7 +818,7 @@ $("voice").onchange = () => {
   ahead?.abort();
   ready = new Set();
   checked = false;
-  if (playing) jump(cur, true);
+  if (playing) attempt(goTo)(cur, true);
   else { loaded = ""; loadReady(); }
 };
 $("speed").onchange = () => {

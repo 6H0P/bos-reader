@@ -148,7 +148,14 @@ dialog h2 { margin: 0 0 8px; }
 #name-list button { padding: 5px 10px; font-size: 14px; }
 
 #prep { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: center;
-  padding: 8px 16px 0; color: var(--soft); font-size: 14px; }
+  position: relative; padding: 8px 60px; background: var(--bg); color: var(--soft); font-size: 14px; }
+#prep #fold { position: absolute; right: 16px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 34px; height: 28px; padding: 0; background: none; border-color: transparent; color: var(--soft); }
+#prep #fold:hover { color: var(--hover); }
+/* Folded away, only the chevron is left: a small tab at the right, on top of the controls. */
+#prep.folded { position: absolute; z-index: 1; right: 16px; bottom: 100%; width: 44px; height: 28px; padding: 0; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; }
+#prep.folded > :not(#fold) { display: none; }
+#prep.folded #fold { inset: 0; translate: none; width: 100%; height: 100%; }
+#prep.folded #fold svg { rotate: 180deg; }
 #prep progress { width: 160px; height: 8px; accent-color: var(--accent); }
 #prep button { padding: 3px 10px; font-size: 14px; color: var(--ink); }
 ::placeholder { color: var(--soft); opacity: .75; }
@@ -195,7 +202,7 @@ dialog .close { position: absolute; top: 14px; right: 14px; display: grid; place
   background: none; border-color: transparent; }
 dialog .close:hover { background: var(--panel); border-color: var(--line); }
 /* Always charcoal, so color choices can be judged against the same neutral panel. */
-#prefs, #names, #collect { --on-accent: #25282a; --bg: #25282a; --panel: #171a1b; --ink: #f6f5f1; --soft: #d3d5d3; --line: #5c6366; --accent: #f6f5f1; color-scheme: dark; }
+#prefs, #names, #collect, #menu, #define, #prep { --on-accent: #25282a; --bg: #25282a; --panel: #171a1b; --ink: #f6f5f1; --soft: #d3d5d3; --line: #5c6366; --accent: #f6f5f1; --hover: #7fd1b5; color-scheme: dark; }
 #voices { position: fixed; inset: auto 0 auto; margin: 0 auto; width: min(760px, 94vw); overflow: auto; overscroll-behavior: contain;
   padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: 0 8px 30px rgb(0 0 0 / .4); }
 .voice-columns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 6px; }
@@ -242,3 +249,17 @@ dialog .close:hover { background: var(--panel); border-color: var(--line); }
 #prefs.moving h2, #names.moving h2 { cursor: grabbing; }
 /* The Library screen's controls are a little slimmer than the reader's. */
 #add .row > *, #shelf-head > :not(h2) { height: 38px; padding-block: 0; }
+/* The right-click menu, and the dictionary it opens. */
+#menu, #define { position: fixed; inset: auto; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); box-shadow: 0 8px 30px rgb(0 0 0 / .4); }
+#menu { padding: 5px 4px; max-width: min(340px, 94vw); }
+#menu button { display: block; width: 100%; padding: 3px 10px; font-size: 14px; text-align: left; background: none; border-color: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#menu button:hover, #menu:not(:hover) button:focus-visible { color: var(--hover); outline: none; }
+#menu button:focus { outline: none; }
+#define { width: min(400px, 94vw); padding: 18px 20px; }
+#define > p { margin: 0 0 8px; }
+#define strong { font-size: 20px; margin-right: 6px; }
+#define-said { color: var(--soft); }
+#define-body { max-height: min(340px, 50vh); overflow: auto; overscroll-behavior: contain; font-size: 16px; line-height: 1.5; }
+#define-body p { margin: 0 0 8px; }
+#define-body .more { padding-left: 16px; color: var(--soft); }
+#define-body h3 { margin: 14px 0 4px; font-size: 14px; color: var(--soft); }

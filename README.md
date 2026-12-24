@@ -12,6 +12,7 @@ your text is never sent anywhere, and nothing is filtered or censored.
 - Highlights each sentence as it's read, and remembers your place
 - Keeps your library in collections that you name, with sorting and title search
 - Lets you fix how names are pronounced
+- Reads or exports just the part you highlight, and looks up words in your Mac's own dictionary
 - Exports a chapter as an M4A file, to listen to on a phone or anywhere else
 - Has light and dark modes, and lets you choose the background color, reading font and text size
 
@@ -46,6 +47,8 @@ After the voice download, BOS Reader works offline.
 - At the end of a chapter, click **Continue**, or scroll to the bottom and then scroll again.
 - Click any sentence to start reading from there. Space plays and pauses; the left and right arrows skip a sentence.
 - Click **Options** at the bottom right to change the voice or speed, or to export the chapter as an M4A file.
+- Highlight some text and right-click it to hear only that part, save it as an M4A file, or copy it. Right-click any word to look
+  it up, or to read or save just its sentence. When it's done, BOS Reader still has your place.
 - For faster speeds, click **Prepare whole chapter** first so the voice can get ahead of you.
 - Click the sun and moon switch at the top right to change between light and dark. Each dark color has a light partner.
 - Click the gear, or press ⌘, (Command-comma), to change the background color, font or text size.

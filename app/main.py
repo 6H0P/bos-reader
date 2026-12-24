@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import epub, pdf
+from .dictionary import define
 from .engine import QwenEngine
 from .export import Export, file_name
 from .library import Library
@@ -86,6 +87,16 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         said = [speakable(part, entries) for part in subheads(s["text"], s["marks"])]
         ends = PLAIN if not s["ends_para"] else HEADING if s["style"] in ("title", "heading") else PARAGRAPH
         return "\n".join(x for x in said if x), ends
+
+    def cut(s, begin=0, end=None):
+        """The part of a sentence between two characters."""
+        size = len(s["text"])
+        begin, end = max(0, begin), size if end is None else min(end, size)
+        if begin == 0 and end == size:
+            return s
+        marks = [[max(a, begin) - begin, min(b, end) - begin, kind] for a, b, kind in s["marks"]
+                 if (a < end and b > begin if kind == "i" else begin < a < end)]
+        return {**s, "text": s["text"][begin:end], "marks": marks, "ends_para": s["ends_para"] and end == size}
 
     async def clip(request, spoken, voice, ends):
         path = speech.cached(spoken, voice, ends)
@@ -194,13 +205,14 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         return {"ok": True}
 
     @app.get("/api/docs/{doc}/audio/{idx}")
-    async def audio(doc: str, idx: int, voice: str, request: Request, prepare: bool = False):
+    async def audio(doc: str, idx: int, voice: str, request: Request, prepare: bool = False,
+                    begin: int = 0, end: int | None = None):
         await run_in_threadpool(check_voice, voice)
         s = await run_in_threadpool(library.sentence, doc, idx)
         if not s:
             raise HTTPException(404, "No such sentence.")
         entries = await run_in_threadpool(entries_for_speech)
-        spoken, ends = to_say(s, entries)
+        spoken, ends = to_say(cut(s, begin, end), entries)
         done = await clip(request, spoken, voice, ends)
         return Response(status_code=204) if prepare and done.status_code == 200 else done
 
@@ -213,18 +225,30 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         return [i for i, spoken, ends in said if speech.ready(spoken, voice, ends)]
 
     @app.post("/api/docs/{doc}/chapters/{idx}/export", dependencies=guard)
-    def start_export(doc: str, idx: int, voice: str):
+    def start_export(doc: str, idx: int, voice: str, first: int | None = None, begin: int = 0,
+                     last: int | None = None, end: int | None = None):
+        """Exports a chapter, or only from one place to another: `begin` is a character of the sentence `first`, `end` of `last`."""
         check_voice(voice)
         lines, found = library.chapter(doc, idx), library.get(doc)
         if not lines:
             raise HTTPException(404, "That chapter no longer exists.")
+        part = first is not None or last is not None
+        if part:
+            first, last = lines[0]["idx"] if first is None else first, lines[-1]["idx"] if last is None else last
+            lines = [cut(s, begin if s["idx"] == first else 0, end if s["idx"] == last else None)
+                     for s in lines if first <= s["idx"] <= last]
         entries = entries_for_speech()
         clips = [to_say(s, entries) for s in lines]
+        if part and not any(spoken for spoken, _ in clips):
+            raise HTTPException(400, "There's nothing to read in that selection.")
         title = found["title"]
-        if len(found["chapters"]) > 1:
+        if part:
+            words = " ".join(s["text"] for s in lines).split()
+            title = f"{title[:60]} - {' '.join(words[:8])}"
+        elif len(found["chapters"]) > 1:
             title = f"{title[:80]} - {found['chapters'][idx]['title']}"
-        if not export.start(clips, voice, file_name(title), doc=doc, chapter=idx):
-            raise HTTPException(409, "Another chapter is still being exported.")
+        if not export.start(clips, voice, file_name(title), doc=doc, chapter=idx, part=part):
+            raise HTTPException(409, "Something else is still being exported.")
         return export.status()
 
     @app.get("/api/export")
@@ -240,8 +264,15 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
     def export_file(id: str):
         found = export.file(id)
         if not found:
-            raise HTTPException(404, "That file is no longer here. Export the chapter again.")
+            raise HTTPException(404, "That file is no longer here. Export it again.")
         return FileResponse(found[0], media_type="audio/mp4", filename=found[1])
+
+    @app.get("/api/define")
+    def definition(word: str = Query(min_length=1, max_length=100)):
+        found = define(clean(word))
+        if not found:
+            raise HTTPException(404, f"“{clean(word)}” isn't in your Mac's dictionary.")
+        return found
 
     @app.get("/api/pronunciations")
     def pronunciations():
