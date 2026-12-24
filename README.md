@@ -10,7 +10,7 @@ your text is never sent anywhere, and nothing is filtered or censored.
 - Highlights each sentence as it's read, and remembers your place
 - Keeps your library in collections that you name, with sorting and title search
 - Lets you fix how names are pronounced
-- Has light and dark modes, and lets you choose the background color and reading font
+- Has light and dark modes, and lets you choose the background color, reading font and text size
 
 BOS Reader is in beta, so expect some rough edges. If something goes wrong, please
 [open an issue](https://github.com/6H0P/bos-reader/issues).
@@ -42,7 +42,7 @@ After the voice download, BOS Reader works offline.
 - Click **Options** at the bottom right to change the voice or speed.
 - For faster speeds, click **Prepare whole chapter** first so the voice can get ahead of you.
 - Click the sun and moon switch at the top right to change between light and dark. Each keeps the color you chose for it.
-- Click the gear, or press ⌘, (Command-comma), to change the background color or font.
+- Click the gear, or press ⌘, (Command-comma), to change the background color, font or text size.
 - If a name sounds wrong, select it, click **Options**, then **Pronunciation**, and spell it the way it sounds.
 
 Your library is kept in `~/Library/Application Support/BOS Reader`. To uninstall, delete the app and that folder.

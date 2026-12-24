@@ -40,7 +40,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleName</key><string>BOS Reader</string><key>CFBundleDisplayName</key><string>BOS Reader</string>
 <key>CFBundleExecutable</key><string>BOS Reader</string><key>CFBundleIdentifier</key><string>local.bos-reader</string>
 <key>CFBundleIconFile</key><string>Reader</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.5.1</string><key>CFBundleVersion</key><string>14</string>
+<key>CFBundleShortVersionString</key><string>0.5.4</string><key>CFBundleVersion</key><string>18</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string><key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.books</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>

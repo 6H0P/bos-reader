@@ -350,7 +350,7 @@ function follow(on = true) {
 function wantedScroll() {
   const span = document.querySelector(".now");
   if (!span) return scrollY;
-  const threeLines = 3 * parseFloat(getComputedStyle(span).lineHeight);
+  const threeLines = Math.max(84, 3 * parseFloat(getComputedStyle(span).lineHeight));  // small text also needs to clear the fade
   const furthest = document.documentElement.scrollHeight - innerHeight;
   return Math.min(furthest, Math.max(0, scrollY + span.getBoundingClientRect().top - document.querySelector("header").offsetHeight - threeLines));
 }
@@ -556,6 +556,35 @@ $("name-form").onsubmit = inDialog(async e => {
 $("names-close").onclick = () => $("names").close();
 $("names").onclose = () => sampler.pause();
 
+// ---------- panels that can be moved ----------
+for (const panel of [$("prefs"), $("names")]) {
+  const title = panel.querySelector("h2");
+  let grabbed = null, spot = null;  // spot is empty until the panel is first moved, so it starts in the center
+  const place = () => {
+    if (!spot || !panel.open) return;
+    // Always fully inside the window.
+    const x = Math.max(0, Math.min(spot.x, innerWidth - panel.offsetWidth));
+    const y = Math.max(0, Math.min(spot.y, innerHeight - panel.offsetHeight));
+    panel.style.margin = 0;
+    panel.style.inset = `${y}px auto auto ${x}px`;
+  };
+  title.addEventListener("pointerdown", e => {
+    if (e.button) return;
+    const box = panel.getBoundingClientRect();
+    grabbed = { x: e.clientX - box.left, y: e.clientY - box.top };
+    title.setPointerCapture(e.pointerId);
+    panel.classList.add("moving");
+  });
+  title.addEventListener("pointermove", e => {
+    if (!grabbed) return;
+    spot = { x: e.clientX - grabbed.x, y: e.clientY - grabbed.y };
+    place();
+  });
+  title.addEventListener("lostpointercapture", () => { grabbed = null; panel.classList.remove("moving"); });
+  new ResizeObserver(place).observe(panel);  // also when it opens
+  addEventListener("resize", place);
+}
+
 // ---------- preferences ----------
 function chooseBackground(color) {
   localStorage.background = color;
@@ -607,14 +636,29 @@ for (const style of ["Serif", "Sans-serif"]) {
 function showFont() {
   const [name, family, , , weight] = savedFont();
   $("font").value = name;
+  $("size").value = savedSize();
+  $("size-value").textContent = savedSize() + " px";
   $("font").style.fontFamily = family;
   $("font").style.fontWeight = weight;
 }
-$("font").onchange = () => {
-  localStorage.font = $("font").value;
+function fontChanged() {
   setFont(savedFont());
   showFont();
-  if (doc && following) follow();  // the lines have moved
+  if (doc && following) {  // the lines have moved, so stay with the current sentence
+    follow(false);
+    scrollTo(0, wantedScroll());
+    follow();
+  }
+}
+$("font").onchange = () => {
+  localStorage.font = $("font").value;
+  fontChanged();
+};
+$("size").min = SMALLEST;
+$("size").max = LARGEST;
+$("size").oninput = () => {
+  localStorage.textSize = $("size").value;
+  fontChanged();
 };
 // They move again once a font from the fonts folder has been read.
 document.fonts.addEventListener("loadingdone", () => { if (doc && following) follow(); });

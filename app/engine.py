@@ -20,7 +20,7 @@ class Engine(Protocol):
 
 class QwenEngine:
     """Qwen3-TTS copying reference voices. Runs in its own process, started when first needed."""
-    name = "qwen3-tts-base-1"
+    name = "qwen3-tts-base-2"  # changing this makes saved audio be created again
     sample_rate = 24000
 
     def __init__(self, qwen_dir, model, python, packages=None):
@@ -67,7 +67,7 @@ class QwenEngine:
         with self._lock:
             if self._proc is None or self._proc.poll() is not None:
                 self._start()
-            request = {"text": text, "file": str(self._dir / "voices" / v["file"]), "ref_text": v.get("text")}
+            request = {"text": text, "file": str(self._dir / "voices" / v["file"]), "ref_text": v["text"]}
             try:
                 self._proc.stdin.write(json.dumps(request).encode() + b"\n")
                 self._proc.stdin.flush()

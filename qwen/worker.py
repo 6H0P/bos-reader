@@ -1,6 +1,8 @@
 """Runs Qwen3-TTS in its own process. Reads one JSON request per line, answers with one JSON line.
 
 Request: {"text", "file", "ref_text"}. Answer: {"pcm": base64 16-bit mono 24 kHz} or {"error"}.
+"ref_text" is what is said in "file", word for word. Without it the model copies only the sound of the voice and
+guesses the accent, so British voices turned American in about one sentence in ten.
 """
 import base64
 import json
@@ -34,7 +36,7 @@ def main(model_dir):
         best = None
         for seed in (7, 8, 9):
             mx.random.seed(seed)
-            parts = list(model.generate(text=req["text"], ref_audio=req["file"], ref_text=req.get("ref_text"),
+            parts = list(model.generate(text=req["text"], ref_audio=req["file"], ref_text=req["ref_text"],
                                         lang_code="english", max_tokens=limit))
             audio = np.concatenate([np.array(p.audio).reshape(-1) for p in parts]) if parts else np.zeros(0)
             loud = np.flatnonzero(np.abs(audio) > 0.01)

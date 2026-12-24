@@ -157,6 +157,11 @@
     <label id="own-color"><input type="color" id="own"> Choose your own</label>
   </fieldset>
   <label id="font-choice">Reading font <select id="font"></select></label>
+  <div id="size-choice">
+    <label for="size">Text size</label> <output id="size-value" for="size"></output>
+    <div><span aria-hidden="true">A</span><input type="range" id="size" step="1"><span aria-hidden="true">A</span></div>
+    <p id="size-sample" aria-hidden="true">The lamp was lit at last.</p>
+  </div>
   <button id="prefs-close" title="Close" aria-label="Close">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 </dialog>

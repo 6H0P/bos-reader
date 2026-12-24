@@ -81,7 +81,11 @@ const FONTS = [
   ["Verdana", "Verdana, sans-serif", 17, "Sans-serif", 400],
 ];
 const savedFont = () => FONTS.find(f => f[0] === localStorage.font) || FONTS.find(f => f[0] === "Charter");
+// The size chosen is Charter's. Other fonts are scaled to match, since some look bigger than others at the same size.
+const SMALLEST = 10, LARGEST = 24, USUAL_SIZE = 19;
+const savedSize = () => Math.min(LARGEST, Math.max(SMALLEST, Math.round(+localStorage.textSize) || USUAL_SIZE));
 function setFont([, family, size, , weight]) {
-  document.documentElement.style.setProperty("--reading-font", `${weight} ${size}px/1.7 ${family}`);
+  const px = +(size * savedSize() / USUAL_SIZE).toFixed(2);
+  document.documentElement.style.setProperty("--reading-font", `${weight} ${px}px/1.7 ${family}`);
 }
 setFont(savedFont());
