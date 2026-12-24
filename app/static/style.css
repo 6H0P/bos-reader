@@ -147,15 +147,20 @@ dialog h2 { margin: 0 0 8px; }
 #name-list div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #name-list button { padding: 5px 10px; font-size: 14px; }
 
-#prep { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: center;
-  position: relative; padding: 8px 60px; background: var(--bg); color: var(--soft); font-size: 14px; }
+/* What floats over the text, on top of the controls. It takes no room, so nothing moves when the strip opens. */
+#above { position: absolute; z-index: 1; inset: auto 0 100%; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+#above > * { pointer-events: auto; }
+/* The controls' own color, a touch lighter. */
+#prep { --strip: color-mix(in srgb, var(--panel) 72%, var(--line)); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: center;
+  position: relative; align-self: stretch; padding: 8px 60px; border-top: 1px solid var(--line); background: var(--strip); color: var(--soft); font-size: 14px; }
 #prep #fold { position: absolute; right: 16px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 34px; height: 28px; padding: 0; background: none; border-color: transparent; color: var(--soft); }
-#prep #fold:hover { color: var(--hover); }
+#prep #fold:hover { color: var(--ink); }
 /* Folded away, only the chevron is left: a small tab at the right, on top of the controls. */
-#prep.folded { position: absolute; z-index: 1; right: 16px; bottom: 100%; width: 44px; height: 28px; padding: 0; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; }
+#prep.folded { position: absolute; right: 16px; bottom: 0; width: 44px; height: 28px; padding: 0; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; }
 #prep.folded > :not(#fold) { display: none; }
 #prep.folded #fold { inset: 0; translate: none; width: 100%; height: 100%; }
 #prep.folded #fold svg { rotate: 180deg; }
+[data-mode="light"] #prep { --strip: color-mix(in srgb, var(--panel) 50%, #fff); }
 #prep progress { width: 160px; height: 8px; accent-color: var(--accent); }
 #prep button { padding: 3px 10px; font-size: 14px; color: var(--ink); }
 ::placeholder { color: var(--soft); opacity: .75; }
@@ -184,13 +189,12 @@ header .mode { height: 36px; }
 #own-color { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line);
   border-radius: 8px; background: var(--panel); cursor: pointer; }
 #own { width: 44px; height: 30px; padding: 2px; cursor: pointer; }
-#follow { position: absolute; left: 50%; bottom: calc(100% + 14px); transform: translateX(-50%); box-shadow: 0 2px 10px rgb(0 0 0 / .3); }
+#follow { margin-bottom: 14px; box-shadow: 0 2px 10px rgb(0 0 0 / .3); }
 /* Text fades out under the header and above the controls. Each strip repeats the page's own background, so it blends in on any color. */
 header::after, footer::before { content: ""; position: absolute; left: 0; right: 0; pointer-events: none;
   background: linear-gradient(var(--top), var(--bg)) fixed; }
 header::after { top: 100%; height: 76px; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
 footer::before { bottom: 100%; height: 110px; -webkit-mask-image: linear-gradient(transparent, #000); mask-image: linear-gradient(transparent, #000); }
-#follow { z-index: 1; }
 .prefs-open, .icon-button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; background: none; border-color: transparent; }
 .prefs-open:hover, .icon-button:hover { background: var(--panel); border-color: var(--line); }
 #font-open { display: block; width: 100%; margin-top: 10px; }
@@ -202,7 +206,7 @@ dialog .close { position: absolute; top: 14px; right: 14px; display: grid; place
   background: none; border-color: transparent; }
 dialog .close:hover { background: var(--panel); border-color: var(--line); }
 /* Always charcoal, so color choices can be judged against the same neutral panel. */
-#prefs, #names, #collect, #menu, #define, #prep { --on-accent: #25282a; --bg: #25282a; --panel: #171a1b; --ink: #f6f5f1; --soft: #d3d5d3; --line: #5c6366; --accent: #f6f5f1; --hover: #7fd1b5; color-scheme: dark; }
+#prefs, #names, #collect, #menu, #define { --on-accent: #25282a; --bg: #25282a; --panel: #171a1b; --ink: #f6f5f1; --soft: #d3d5d3; --line: #5c6366; --accent: #f6f5f1; --hover: #7fd1b5; color-scheme: dark; }
 #voices { position: fixed; inset: auto 0 auto; margin: 0 auto; width: min(760px, 94vw); overflow: auto; overscroll-behavior: contain;
   padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: 0 8px 30px rgb(0 0 0 / .4); }
 .voice-columns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 6px; }
