@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import epub, pdf
 from .engine import QwenEngine
+from .export import Export, file_name
 from .library import Library
 from .model_download import ModelDownload
 from .speech import Speech
@@ -31,6 +32,10 @@ class PasteIn(BaseModel):
 
 class PositionIn(BaseModel):
     position: int
+
+
+class TitleIn(BaseModel):
+    title: str = Field(max_length=300)
 
 
 class CollectionIn(BaseModel):
@@ -61,6 +66,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
     data_dir.mkdir(parents=True, exist_ok=True)
     library = Library(data_dir / "library.db")
     speech = Speech(engine, data_dir / "audio")
+    export = Export(speech, data_dir / "export")
     queue = asyncio.Lock()
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
@@ -159,6 +165,15 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
             raise HTTPException(404, "No such place in that document.")
         return {"ok": True}
 
+    @app.put("/api/docs/{doc}/title", dependencies=guard)
+    def set_title(doc: str, body: TitleIn):
+        title = clean(body.title)
+        if not title:
+            raise HTTPException(400, "The title can't be empty.")
+        if not library.set_title(doc, title):
+            raise HTTPException(404, "That document no longer exists.")
+        return {"title": title}
+
     @app.put("/api/docs/{doc}/collection", dependencies=guard)
     def set_collection(doc: str, body: CollectionIn):
         name = library.set_collection(doc, clean(body.name))
@@ -190,6 +205,37 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         entries = entries_for_speech()
         return [s["idx"] for s in library.chapter(doc, idx)
                 if speech.ready(pronounce(for_speech(s["text"]), entries), voice, bool(s["ends_para"]))]
+
+    @app.post("/api/docs/{doc}/chapters/{idx}/export", dependencies=guard)
+    def start_export(doc: str, idx: int, voice: str):
+        check_voice(voice)
+        lines, found = library.chapter(doc, idx), library.get(doc)
+        if not lines:
+            raise HTTPException(404, "That chapter no longer exists.")
+        entries = entries_for_speech()
+        clips = [(pronounce(for_speech(s["text"]), entries), bool(s["ends_para"])) for s in lines]
+        title = found["title"]
+        if len(found["chapters"]) > 1:
+            title = f"{title[:80]} - {found['chapters'][idx]['title']}"
+        if not export.start(clips, voice, file_name(title), doc=doc, chapter=idx):
+            raise HTTPException(409, "Another chapter is still being exported.")
+        return export.status()
+
+    @app.get("/api/export")
+    def export_status():
+        return export.status()
+
+    @app.delete("/api/export", dependencies=guard)
+    def cancel_export():
+        export.cancel()
+        return export.status()
+
+    @app.get("/api/export/{id}")
+    def export_file(id: str):
+        found = export.file(id)
+        if not found:
+            raise HTTPException(404, "That file is no longer here. Export the chapter again.")
+        return FileResponse(found[0], media_type="audio/mp4", filename=found[1])
 
     @app.get("/api/pronunciations")
     def pronunciations():

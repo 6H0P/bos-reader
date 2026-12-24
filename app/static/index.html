@@ -12,12 +12,7 @@
 </head>
 <body>
 <main id="library">
-  <div class="tools">
-    <button class="mode" role="switch" aria-label="Dark mode">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><path d="M12 1.8v2.8M12 19.4v2.8M1.8 12h2.8M19.4 12h2.8M4.8 4.8l2 2M17.2 17.2l2 2M4.8 19.2l2-2M17.2 6.8l2-2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A9 9 0 0 1 9.4 3.5a9 9 0 1 0 11.1 11.1Z" fill="currentColor"/></svg></button>
-    <button class="prefs-open" title="Preferences" aria-label="Preferences"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9.89 4.39L10.21 1.55L13.79 1.55L14.11 4.39L15.89 5.13L18.12 3.34L20.66 5.88L18.87 8.11L19.61 9.89L22.45 10.21L22.45 13.79L19.61 14.11L18.87 15.89L20.66 18.12L18.12 20.66L15.89 18.87L14.11 19.61L13.79 22.45L10.21 22.45L9.89 19.61L8.11 18.87L5.88 20.66L3.34 18.12L5.13 15.89L4.39 14.11L1.55 13.79L1.55 10.21L4.39 9.89L5.13 8.11L3.34 5.88L5.88 3.34L8.11 5.13ZM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd"/></svg></button>
-  </div>
+  <div id="top">
   <h1>
     <svg class="logo" viewBox="160 240 704 544" aria-hidden="true">
       <mask id="logo-shape" maskUnits="userSpaceOnUse" x="160" y="240" width="704" height="544">
@@ -40,6 +35,13 @@
     </svg>
     BOS Reader
   </h1>
+  <div class="tools">
+    <button class="mode" role="switch" aria-label="Dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><path d="M12 1.8v2.8M12 19.4v2.8M1.8 12h2.8M19.4 12h2.8M4.8 4.8l2 2M17.2 17.2l2 2M4.8 19.2l2-2M17.2 6.8l2-2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A9 9 0 0 1 9.4 3.5a9 9 0 1 0 11.1 11.1Z" fill="currentColor"/></svg></button>
+    <button class="prefs-open" title="Preferences" aria-label="Preferences"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9.89 4.39L10.21 1.55L13.79 1.55L14.11 4.39L15.89 5.13L18.12 3.34L20.66 5.88L18.87 8.11L19.61 9.89L22.45 10.21L22.45 13.79L19.61 14.11L18.87 15.89L20.66 18.12L18.12 20.66L15.89 18.87L14.11 19.61L13.79 22.45L10.21 22.45L9.89 19.61L8.11 18.87L5.88 20.66L3.34 18.12L5.13 15.89L4.39 14.11L1.55 13.79L1.55 10.21L4.39 9.89L5.13 8.11L3.34 5.88L5.88 3.34L8.11 5.13ZM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd"/></svg></button>
+  </div>
+  </div>
   <section id="get-voices" aria-labelledby="get-voices-title" hidden>
     <h2 id="get-voices-title">Get the voices</h2>
     <p id="get-voices-text"></p>
@@ -47,12 +49,19 @@
     <button id="get-voices-button" class="primary"></button>
   </section>
   <form id="add">
-    <label for="text">Paste something to listen to</label>
-    <textarea id="text" rows="7"></textarea>
-    <div class="row">
-      <input id="title" aria-label="Title (optional)" placeholder="Title (optional)" maxlength="300">
-      <button class="primary">Add text</button>
-      <button type="button" id="pick">Open a file</button>
+    <div id="add-box">
+      <button type="button" id="add-toggle" aria-expanded="true" aria-controls="add-body">Paste something to listen to
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4.5 15.5L12 8l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div id="add-body">
+        <div>
+          <textarea id="text" rows="3" aria-label="Text to listen to"></textarea>
+          <div class="row">
+            <input id="title" aria-label="Title (optional)" placeholder="Title (optional)" maxlength="300">
+            <button>Add text</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" id="pick" class="primary">Import</button>
       <input type="file" id="file" accept=".epub,.pdf,.txt,.md" hidden>
     </div>
     <p class="hint">EPUB, PDF and plain text files. You can also drop one anywhere on this page.</p>
@@ -61,11 +70,8 @@
     <h2>Your library</h2>
     <select id="collection" aria-label="Show collection"></select>
     <input type="search" id="find" placeholder="Search titles" aria-label="Search titles" autocomplete="off" spellcheck="false">
-    <select id="sort" aria-label="Sort by">
-      <option value="recent">Recent first</option>
-      <option value="az">Title, A to Z</option>
-      <option value="za">Title, Z to A</option>
-    </select>
+    <button id="sort">Sort
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v16M5.5 13.5L12 20l6.5-6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
   <p id="shelf-note" class="hint" role="status"></p>
   <ul id="shelf"></ul>
@@ -110,6 +116,7 @@
           <select id="speed"></select>
           <button id="sample">Hear sample</button>
           <button id="fix">Pronunciation</button>
+          <button id="export">Export chapter as M4A</button>
         </div>
         <button id="options-open" aria-expanded="false" aria-controls="options-panel">Options
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4.5 15.5L12 8l7.5 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -134,8 +141,7 @@
 </dialog>
 <dialog id="collect" aria-labelledby="collect-title">
   <h2 id="collect-title">Collection</h2>
-  <p class="hint" id="collect-for"></p>
-  <div id="collect-list" role="group" aria-label="Your collections"></div>
+  <select id="collect-list" aria-labelledby="collect-title"></select>
   <form id="collect-form">
     <label for="collect-name">New collection</label>
     <div class="row">
@@ -143,7 +149,9 @@
       <button class="primary">Add</button>
     </div>
   </form>
-  <button id="collect-close">Close</button>
+  <button id="collect-remove">Remove from collection</button>
+  <button id="collect-close" class="close" title="Close" aria-label="Close">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 </dialog>
 <div id="voices" popover role="dialog" aria-label="Choose a voice"></div>
 <dialog id="prefs" aria-labelledby="prefs-title">
@@ -162,7 +170,7 @@
     <div><span aria-hidden="true">A</span><input type="range" id="size" step="1"><span aria-hidden="true">A</span></div>
     <p id="size-sample" aria-hidden="true">The lamp was lit at last.</p>
   </div>
-  <button id="prefs-close" title="Close" aria-label="Close">
+  <button id="prefs-close" class="close" title="Close" aria-label="Close">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 </dialog>
 <div id="notice" role="status" hidden></div>

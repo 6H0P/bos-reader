@@ -188,3 +188,12 @@ def test_every_voice_has_its_transcript():
     qwen = Path(__file__).parent.parent / "qwen"
     voices = json.loads((qwen / "voices.json").read_text())
     assert len(voices) == 26 and all(len(v["text"]) > 60 and (qwen / "voices" / v["file"]).exists() for v in voices)
+
+def test_rename(ctx):
+    _, c = ctx
+    id = c.post("/api/docs/text", json={"title": "Old", "text": "Some words."}).json()["id"]
+    put = lambda title, id=id: c.put(f"/api/docs/{id}/title", json={"title": title})
+    assert put("  A  new\nname ").json() == {"title": "A new name"}
+    assert c.get(f"/api/docs/{id}").json()["title"] == "A new name"
+    assert put("  ").status_code == 400 and put("x" * 301).status_code == 422 and put("X", "gone").status_code == 404
+    assert c.get("/api/docs").json()[0]["title"] == "A new name"

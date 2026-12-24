@@ -110,6 +110,10 @@ class Library:
                            (doc, idx)).fetchone()
             return dict(r) if r else None
 
+    def set_title(self, doc, title):
+        with self._db() as db:
+            return db.execute("UPDATE docs SET title=? WHERE id=?", (title, doc)).rowcount > 0
+
     def set_position(self, doc, idx) -> bool:
         with self._db() as db:
             return db.execute("UPDATE docs SET position=? WHERE id=? AND ?>=0 AND ?<sentences",

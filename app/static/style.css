@@ -27,22 +27,49 @@ button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 
-#library { display: flex; flex-direction: column; justify-content: center; min-height: 100vh;
+#library { display: flex; flex-direction: column; min-height: 100vh;
   max-width: 720px; margin: 0 auto; padding: 48px 20px; }
-h1 { display: flex; align-items: center; gap: 14px; font-size: 28px; margin: 0 0 24px; }
+h1 { display: flex; align-items: center; gap: 14px; font-size: 28px; line-height: 1.2; margin: 0; }
+#top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
 .logo { width: 57px; height: 44px; flex: none; }
 .logo > path { fill: var(--accent); }
 h2 { font-size: 18px; margin: 40px 0 8px; }
-#add label { display: block; margin-bottom: 8px; }
+/* The box is as tall as its label plus whatever is open, and Import sits at the bottom of it. So when the rest closes, Import ends up beside the label. */
+#add-box { position: relative; margin-top: -7px; }
+#add-toggle { display: flex; align-items: center; gap: 8px; height: 38px; margin-left: -10px; padding: 0 10px; border: 0; background: none; }
+#add-toggle:hover { text-decoration: underline dotted 2px; text-underline-offset: 4px; }
+#add-toggle svg { transition: transform .25s; }
+.closed #add-toggle svg { transform: rotate(180deg); }
+#add-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .25s, visibility .25s; }
+.closed #add-body { grid-template-rows: 0fr; visibility: hidden; }
+#add-body > div { min-height: 0; overflow: hidden; }
+#add-body textarea { display: block; }
+#add-body .row { margin-right: 99px; }
+#add-body .row button { width: 91px; padding: 0; }
+#add-body .row input { flex-basis: 120px; }
+#add-body :focus-visible { outline-offset: -2px; }
+#pick { position: absolute; right: 0; bottom: 0; width: 91px; height: 38px; padding: 0; }
+@media (prefers-reduced-motion: reduce) { #add-body, #add-toggle svg { transition: none; } }
 textarea { width: 100%; resize: vertical; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .row input { flex: 1 1 200px; min-width: 0; }
 .hint, .meta { color: var(--soft); font-size: 14px; }
 #shelf { list-style: none; padding: 0; margin: 0; }
 #shelf li { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); padding: 8px 0; }
-#shelf .open { flex: 1; min-width: 0; text-align: left; background: none; border-color: transparent; padding: 6px 8px; white-space: normal; overflow-wrap: anywhere; }
-#shelf .open:hover { background: color-mix(in srgb, var(--panel) 55%, transparent); }
-#shelf .meta { display: block; }
+.book { position: relative; flex: 1; min-width: 0; padding: 7px 9px; border-radius: 8px; }
+.title-line { display: flex; align-items: center; gap: 4px; }
+#shelf .open { min-width: 0; padding: 0; border: 0; background: none; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+#shelf .open::after { content: ""; position: absolute; inset: 0; border-radius: 8px; } /* the whole block opens the book */
+.book:has(.open:hover) { background: color-mix(in srgb, var(--panel) 55%, transparent); }
+#shelf .open:focus-visible { outline: none; }
+#shelf .open:focus-visible::after { outline: 2px solid var(--accent); }
+#shelf .edit { position: relative; z-index: 1; width: 26px; height: 24px; border-radius: 6px; color: var(--soft); }
+#shelf .edit:hover { color: var(--ink); }
+/* Only when pointing at the book, or when reached with the keyboard. Touch screens can't point, so there it always shows. */
+@media (hover: hover) { .book:not(:hover) .edit:not(:focus-visible) { opacity: 0; } }
+.title-line input { flex: 1; min-width: 0; height: 32px; margin: -4px 0 -4px -9px; padding: 0 8px; }
+.book.editing .meta { margin-top: 4px; }
+#shelf .meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dropping { outline: 3px dashed var(--accent); outline-offset: -10px; min-height: 100vh; }
 
 header { position: sticky; top: 0; display: flex; gap: 12px; align-items: center; padding: 10px 16px;
@@ -75,6 +102,7 @@ footer { position: fixed; inset: auto 0 0; background: var(--panel); border-top:
 .open #options-open svg { transform: rotate(180deg); }
 #options-panel { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 10px; padding: 12px; border-bottom: 1px solid var(--line); color: var(--soft); }
 #options-panel button, #options-panel select { width: 100%; color: var(--ink); }
+#options-panel #export { grid-column: 1 / -1; }
 #options-panel .menu, #options-panel select { min-width: 0; padding: 0 30px 0 10px; }
 #sample, #fix { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { #options-open svg { transition: none; } }
@@ -102,7 +130,7 @@ dialog h2 { margin: 0 0 8px; }
 #get-voices p { margin: 0 0 14px; }
 #get-voices progress { display: block; width: 100%; height: 10px; margin-bottom: 14px; accent-color: var(--accent); }
 
-.tools { display: flex; align-items: center; gap: 8px; align-self: flex-end; }
+.tools { display: flex; align-items: center; gap: 8px; }
 /* A sun and a moon, with a knob behind the one in use. */
 .mode { position: relative; display: flex; flex: none; align-items: center; width: 70px; height: 36px; padding: 0; border-radius: 18px; }
 header .mode { height: 36px; }
@@ -134,11 +162,11 @@ footer::before { bottom: 100%; height: 110px; -webkit-mask-image: linear-gradien
 #font-choice { display: block; }
 #font { display: block; width: 100%; margin-top: 10px; }
 #prefs { position: fixed; }
-#prefs-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+dialog .close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
   background: none; border-color: transparent; }
-#prefs-close:hover { background: var(--panel); border-color: var(--line); }
+dialog .close:hover { background: var(--panel); border-color: var(--line); }
 /* Always charcoal, so color choices can be judged against the same neutral panel. */
-#prefs, #names { --on-accent: #25282a; --bg: #25282a; --panel: #171a1b; --ink: #f6f5f1; --soft: #d3d5d3; --line: #5c6366; --accent: #f6f5f1; color-scheme: dark; }
+#prefs, #names, #collect { --on-accent: #25282a; --bg: #25282a; --panel: #171a1b; --ink: #f6f5f1; --soft: #d3d5d3; --line: #5c6366; --accent: #f6f5f1; color-scheme: dark; }
 #voices { position: fixed; inset: auto 0 auto; margin: 0 auto; width: min(760px, 94vw); overflow: auto; overscroll-behavior: contain;
   padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: 0 8px 30px rgb(0 0 0 / .4); }
 .voice-columns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 6px; }
@@ -155,15 +183,24 @@ footer::before { bottom: 100%; height: 110px; -webkit-mask-image: linear-gradien
 #shelf-note { margin: 0; }
 #shelf-note:not(:empty) { padding: 14px 0; }
 #shelf { flex: none; }
-.tag { display: flex; align-items: center; gap: 6px; max-width: 180px; }
-.tag svg { flex: none; width: 18px; height: 18px; }
+/* Text and an arrow only: up for A to Z, down for Z to A. */
+#sort { display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 10px; border: 0; background: none; }
+#sort:hover { background: rgb(255 255 255 / .1); }
+[data-mode="light"] #sort:hover { background: rgb(0 0 0 / .1); }
+#sort svg { transition: transform .25s; }
+#sort.up svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { #sort svg { transition: none; } }
+.tag { display: flex; flex: none; align-items: center; gap: 5px; max-width: 150px; height: 24px; padding: 0 10px 0 8px; font-size: 12px;
+  border-color: var(--accent); border-radius: 12px; background: none; }
+.tag:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.tag svg { flex: none; width: 13px; height: 13px; }
+#shelf .delete { width: 36px; height: 36px; color: var(--soft); }
+#shelf .delete:hover { color: var(--ink); }
 .tag span { overflow: hidden; text-overflow: ellipsis; }
-#collect-for { overflow-wrap: anywhere; }
-#collect-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 20px; }
-#collect-list button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-#collect-list [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-#collect-form { margin-bottom: 20px; }
-@media (max-width: 560px) { .tag { padding: 8px 11px; } .tag span, header .icon-button { display: none; } }
+#collect-list { width: 100%; margin: 8px 0 16px; }
+#collect h2 { padding-right: 40px; }
+#collect-remove { margin-top: 20px; }
+@media (max-width: 560px) { .tag { padding: 0 9px; } .tag span, header .icon-button { display: none; } }
 #size-choice { margin-top: 20px; }
 #size-value { float: right; color: var(--soft); }
 #size-choice div { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
@@ -174,3 +211,5 @@ footer::before { bottom: 100%; height: 110px; -webkit-mask-image: linear-gradien
 /* The whole strip around the title is the handle for moving the panel. */
 #prefs h2, #names h2 { margin: -24px -24px 0; padding: 24px 24px 8px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 #prefs.moving h2, #names.moving h2 { cursor: grabbing; }
+/* The Library screen's controls are a little slimmer than the reader's. */
+#add .row > *, #shelf-head > :not(h2) { height: 38px; padding-block: 0; }

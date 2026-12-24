@@ -10,6 +10,7 @@ your text is never sent anywhere, and nothing is filtered or censored.
 - Highlights each sentence as it's read, and remembers your place
 - Keeps your library in collections that you name, with sorting and title search
 - Lets you fix how names are pronounced
+- Exports a chapter as an M4A file, to listen to on a phone or anywhere else
 - Has light and dark modes, and lets you choose the background color, reading font and text size
 
 BOS Reader is in beta, so expect some rough edges. If something goes wrong, please
@@ -33,15 +34,16 @@ After the voice download, BOS Reader works offline.
 
 ## Using it
 
-- Paste text, or click **Open a file** and choose an EPUB, PDF or text file. Books with copy protection won't open.
+- Paste text, or click **Import** and choose an EPUB, PDF or text file. Books with copy protection won't open.
 - PDFs become plain flowing text, without the page numbers and repeated headings. Scanned PDFs, which are pictures of pages,
   need to go through text recognition (OCR) first.
+- To rename something, point at it in the library and click the pencil. Your original file isn't changed.
 - To put something in a collection, click its tag button in the library, or the tag at the top while reading. The menu
   next to **Your library** then shows one collection at a time. Each item can be in one collection.
 - Click any sentence to start reading from there. Space plays and pauses; the left and right arrows skip a sentence.
-- Click **Options** at the bottom right to change the voice or speed.
+- Click **Options** at the bottom right to change the voice or speed, or to export the chapter as an M4A file.
 - For faster speeds, click **Prepare whole chapter** first so the voice can get ahead of you.
-- Click the sun and moon switch at the top right to change between light and dark. Each keeps the color you chose for it.
+- Click the sun and moon switch at the top right to change between light and dark. Each dark color has a light partner.
 - Click the gear, or press ⌘, (Command-comma), to change the background color, font or text size.
 - If a name sounds wrong, select it, click **Options**, then **Pronunciation**, and spell it the way it sounds.
 

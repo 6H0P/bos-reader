@@ -54,6 +54,40 @@ const collections = () => [...new Set(docs.map(d => d.collection).filter(Boolean
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
 const plain = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+const TRASH = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 6.5h16M9 6.5V4.2h6v2.3M6 6.5l.9 13.3h10.2L18 6.5M10 10.5v5.5M14 10.5v5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const PENCIL = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 20l1.2-4.8L16.4 4a2 2 0 0 1 2.8 0l.8.8a2 2 0 0 1 0 2.8L8.8 18.8 4 20ZM14.2 6.2l3.6 3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/** Turns a title into a text box. Return or clicking away saves, and Escape puts it back. */
+function editTitle(d, line) {
+  const box = document.createElement("input");
+  let over = false;
+  box.value = d.title;
+  box.maxLength = 300;
+  box.autocomplete = "off";
+  box.setAttribute("aria-label", "Title");
+  const finish = attempt(async save => {
+    if (over) return;
+    over = true;
+    const wanted = box.value.trim(), byKey = document.activeElement === box;
+    try {
+      if (save && wanted && wanted !== d.title) d.title = (await api(`/docs/${d.id}/title`, send("PUT", { title: wanted }))).title;
+    } finally {
+      if (!doc) showShelf();
+      if (byKey) document.querySelector(`#shelf [data-id="${d.id}"] .edit`)?.focus();
+    }
+  });
+  box.onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); finish(e.key === "Enter"); }
+  };
+  box.onblur = () => finish(true);
+  line.replaceChildren(box);
+  line.parentElement.classList.add("editing");
+  box.focus();
+  box.select();
+}
+
 function showShelf() {
   const names = collections();
   if (!names.includes(collection)) collection = "";  // its last document was moved or deleted
@@ -62,21 +96,36 @@ function showShelf() {
   $("shelf-head").hidden = !docs.length;
   const words = plain($("find").value).split(/\s+/).filter(Boolean);
   const found = docs.filter(d => (!collection || d.collection === collection) && words.every(w => plain(d.title).includes(w)));
-  if ($("sort").value !== "recent") found.sort((a, b) => byName(a.title, b.title) * ($("sort").value === "az" ? 1 : -1));
-  // The page is centered, so a list that shrinks while you type would move the search box. Hold its height until the search is cleared.
+  const down = localStorage.sort === "za";
+  found.sort((a, b) => byName(a.title, b.title) * (down ? -1 : 1));
+  $("sort").classList.toggle("up", !down);
+  $("sort").title = down ? "Titles, Z to A" : "Titles, A to Z";
+  $("sort").setAttribute("aria-label", `Sort: ${$("sort").title}. Reverse the order`);
+  // If you've scrolled down, a list that shrinks while you type would move the search box. Hold its height until the search is cleared.
   $("shelf").style.minHeight = words.length ? Math.max($("shelf").offsetHeight, parseFloat($("shelf").style.minHeight) || 0) + "px" : "";
   $("shelf-note").textContent = docs.length && !found.length ? `No titles match your search${collection ? ` in ${collection}` : ""}.` : "";
   $("shelf").replaceChildren(...found.map(d => {
     const li = document.createElement("li"), open = document.createElement("button");
     const meta = document.createElement("span"), del = document.createElement("button");
     open.className = "open";
-    open.append(d.title);
+    open.textContent = open.title = d.title;
     meta.className = "meta";
     const pct = d.sentences > 1 ? Math.round(100 * d.position / (d.sentences - 1)) : 0;
     meta.textContent = [d.author, d.position ? `${pct}% read` : "Not started", length(d.chars)].filter(Boolean).join(", ");
-    open.append(meta);
+    const book = document.createElement("div"), line = document.createElement("div"), edit = document.createElement("button");
+    book.className = "book";
+    line.className = "title-line";
+    edit.className = "icon-button edit";
+    edit.innerHTML = PENCIL;
+    edit.title = "Edit title";
+    edit.setAttribute("aria-label", `Edit title, ${d.title}`);
+    edit.onclick = () => editTitle(d, line);
+    line.append(open, edit);
+    book.append(line, meta);
     open.onclick = () => location.hash = d.id;
-    del.textContent = "Delete";
+    del.className = "icon-button delete";
+    del.innerHTML = TRASH;
+    del.title = "Delete";
     del.setAttribute("aria-label", `Delete ${d.title}`);
     del.onclick = attempt(async () => {
       if (!confirm(`Delete "${d.title}" from your library?`)) return;
@@ -90,15 +139,15 @@ function showShelf() {
     tag.title = d.collection ? `Collection: ${d.collection}` : "Add to collection";
     tag.setAttribute("aria-label", `${tag.title}, for ${d.title}`);
     tag.onclick = () => openCollect(d);
-    li.append(open, tag, del);
+    li.dataset.id = d.id;
+    li.append(book, tag, del);
     return li;
   }));
 }
 
 $("collection").onchange = () => { collection = $("collection").value; showShelf(); };
 $("find").oninput = showShelf;
-if (["az", "za"].includes(localStorage.sort)) $("sort").value = localStorage.sort;
-$("sort").onchange = () => { localStorage.sort = $("sort").value; showShelf(); };
+$("sort").onclick = () => { localStorage.sort = localStorage.sort === "za" ? "az" : "za"; showShelf(); };
 function showEverything() {  // so that something just added is there on the way back
   collection = "";
   $("find").value = "";
@@ -107,15 +156,13 @@ function showEverything() {  // so that something just added is there on the way
 let collecting = null;      // the document whose collection is being chosen
 function openCollect(d) {
   collecting = d;
-  $("collect-for").textContent = `Choose where to keep "${d.title}".`;
   $("collect-name").value = "";
-  $("collect-list").replaceChildren(...["", ...collections()].map(name => {
-    const b = document.createElement("button");
-    b.textContent = name || "None";
-    b.setAttribute("aria-pressed", name === d.collection);
-    b.onclick = () => collect(name);
-    return b;
-  }));
+  const names = collections(), choose = new Option("Choose a collection", "");
+  choose.disabled = choose.hidden = true;
+  $("collect-list").replaceChildren(...d.collection ? [] : [choose], ...names.map(n => new Option(n, n)));
+  $("collect-list").value = d.collection;
+  $("collect-list").hidden = !names.length;
+  $("collect-remove").hidden = !d.collection;
   $("collect").showModal();
 }
 const collect = attempt(async name => {
@@ -131,6 +178,8 @@ $("collect-form").onsubmit = e => {
   e.preventDefault();
   if ($("collect-name").value.trim()) collect($("collect-name").value);
 };
+$("collect-list").onchange = () => collect($("collect-list").value);
+$("collect-remove").onclick = () => collect("");
 $("collect-close").onclick = () => $("collect").close();
 $("collect-doc").onclick = attempt(async () => {
   const d = doc;
@@ -142,6 +191,16 @@ function length(chars) {
   const min = Math.max(1, Math.round(chars / CHARS_PER_SECOND / 60));
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
 }
+
+function showPaste(open) {
+  $("add-toggle").setAttribute("aria-expanded", open);
+  $("add-box").classList.toggle("closed", !open);
+}
+showPaste(localStorage.paste !== "closed");
+$("add-toggle").onclick = () => {
+  localStorage.paste = $("add-box").classList.contains("closed") ? "open" : "closed";
+  showPaste(localStorage.paste === "open");
+};
 
 $("add").onsubmit = attempt(async e => {
   e.preventDefault();
@@ -157,14 +216,14 @@ const addFile = attempt(async file => {
   const form = new FormData();
   form.append("file", file);
   $("pick").disabled = true;
-  $("pick").textContent = "Opening…";
+  $("pick").textContent = "Importing…";
   try {
     const { id } = await api("/docs/file", { method: "POST", body: form });
     showEverything();
     location.hash = id;
   } finally {
     $("pick").disabled = false;
-    $("pick").textContent = "Open a file";
+    $("pick").textContent = "Import";
     $("file").value = "";
   }
 });
@@ -317,8 +376,55 @@ function showReady() {
     : preparing ? `Preparing chapter: ${n} of ${lines.length} sentences`
     : `${n} of ${lines.length} sentences prepared`;
   $("prepare").textContent = whole ? "Stop preparing" : "Prepare whole chapter";
+  if (!exporting) return;
+  $("prep").hidden = false;
+  $("prep-bar").max = exporting.total;
+  $("prep-bar").value = exporting.done;
+  const here = exporting.doc === doc.id && exporting.chapter === chapter ? "chapter" : "another chapter";
+  $("prep-text").textContent = exporting.done < exporting.total
+    ? `Exporting ${here}: ${exporting.done} of ${exporting.total} sentences` : `Exporting ${here}: making the file…`;
+  $("prepare").textContent = "Cancel export";
 }
+
+// ---------- exporting ----------
+let exporting = null;  // the server's report on the chapter being made into a file
+async function watchExport() {
+  let misses = 0;
+  while (exporting) {
+    await new Promise(r => setTimeout(r, 700));
+    const now = await api("/export").catch(() => null);
+    if (!exporting) return;
+    if (!now && ++misses < 5) continue;
+    if (now?.state === "working") { misses = 0; exporting = now; showReady(); continue; }
+    exporting = null;
+    if (now?.state === "done") {
+      const link = document.createElement("a");
+      link.href = `/api/export/${now.id}`;
+      link.download = now.name;
+      link.click();
+    } else if (now?.state !== "idle") notice("Couldn't export the chapter. Try again.");
+    if (doc) { showReady(); loadReady(); }
+  }
+}
+$("export").onclick = attempt(async () => {
+  if (voiceless()) return;
+  if (exporting) return notice("Another chapter is still being exported.");
+  exporting = await api(`/docs/${doc.id}/chapters/${chapter}/export?voice=${encodeURIComponent($("voice").value)}`, { method: "POST" });
+  showOptions(false);
+  showReady();
+  watchExport();
+});
+async function cancelExport() {
+  exporting = null;
+  await api("/export", { method: "DELETE" });
+  showReady();
+  if (doc) loadReady();
+}
+// Pick up where we were if the page was reloaded.
+api("/export").then(now => { if (now.state === "working") { exporting = now; showReady(); watchExport(); } }, () => {});
+
 $("prepare").onclick = () => {
+  if (exporting) return attempt(cancelExport)();
   if (voiceless()) return;
   whole = !whole;
   if (whole || playing) prepareAhead();
@@ -592,6 +698,10 @@ function chooseBackground(color) {
   showBackgrounds();
   showMode();
 }
+function pickBackground(color) {
+  delete localStorage.switchedTo;  // a fresh choice, so light and dark follow it from here
+  chooseBackground(color);
+}
 function showMode() {
   const dark = isDark(savedBackground());
   for (const b of document.querySelectorAll(".mode")) {
@@ -599,10 +709,7 @@ function showMode() {
     b.title = dark ? "Switch to light mode" : "Switch to dark mode";
   }
 }
-for (const b of document.querySelectorAll(".mode")) b.onclick = () => {
-  rememberForMode(savedBackground());
-  chooseBackground(otherModeBackground());
-};
+for (const b of document.querySelectorAll(".mode")) b.onclick = () => chooseBackground(otherModeBackground());
 showMode();
 function showBackgrounds() {
   const chosen = savedBackground();
@@ -617,11 +724,10 @@ for (const [name, color] of BACKGROUNDS) {
   swatch.className = "swatch";
   swatch.style.background = color;
   b.append(swatch, name);
-  b.onclick = () => { rememberForMode(color); chooseBackground(color); };
+  b.onclick = () => pickBackground(color);
   $(isDark(color) ? "dark-backgrounds" : "light-backgrounds").append(b);
 }
-$("own").oninput = () => chooseBackground($("own").value);
-$("own").onchange = () => rememberForMode($("own").value);
+$("own").oninput = () => pickBackground($("own").value);
 for (const style of ["Serif", "Sans-serif"]) {
   const group = document.createElement("optgroup");
   group.label = style;

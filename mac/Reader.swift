@@ -7,7 +7,7 @@ let appName = "BOS Reader"
 let support = ProcessInfo.processInfo.environment["READER_DATA"].map { URL(fileURLWithPath: $0) }
     ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(appName)
 
-final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     var window: NSWindow!
     var web: WKWebView!
     let status = NSTextField(wrappingLabelWithString: "Starting \(appName)…")
@@ -146,7 +146,32 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     // Only our own pages open in the window.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         let url = action.request.url
-        decisionHandler(url?.scheme == "http" && url?.host == "localhost" && url?.port == origin?.port ? .allow : .cancel)
+        let ours = url?.scheme == "http" && url?.host == "localhost" && url?.port == origin?.port
+        decisionHandler(!ours ? .cancel : action.shouldPerformDownload ? .download : .allow)
+    }
+
+    // Exported chapters: ask where to save them.
+    var saving: URL?
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor (URL?) -> Void) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = suggestedFilename
+        panel.allowedContentTypes = [.mpeg4Audio]
+        panel.beginSheetModal(for: window) { answer in
+            guard answer == .OK, let url = panel.url else { return completionHandler(nil) }
+            try? FileManager.default.removeItem(at: url)  // the panel has already asked about replacing it
+            self.saving = url
+            completionHandler(url)
+        }
+    }
+
+    func downloadDidFinish(_ download: WKDownload) { tell("Saved “\(saving?.lastPathComponent ?? "your chapter")”.") }
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        if (error as? URLError)?.code != .cancelled { tell("Couldn't save the file. \(error.localizedDescription)") }
+    }
+    func tell(_ text: String) {
+        web.callAsyncJavaScript("notice(text)", arguments: ["text": text], in: nil, in: .page)
     }
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor ([URL]?) -> Void) {

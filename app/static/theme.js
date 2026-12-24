@@ -1,10 +1,15 @@
 // Background color and reading font. Loaded before the page is drawn, so both are right from the start.
-const BACKGROUNDS = [
-  ["Green", "#185c4c"], ["Blue", "#1c4468"], ["Plum", "#4d315a"], ["Burgundy", "#652a37"],
-  ["Charcoal", "#34393b"], ["Black", "#101112"],
-  ["Paper", "#f4ecd9"], ["White", "#ffffff"], ["Mint", "#dcefe5"], ["Sky", "#dfebf6"], ["Lilac", "#ebe3f3"], ["Blush", "#f7e4e2"],
+// Each row is a dark color and the light one that goes with it.
+const PAIRS = [
+  [["Green", "#185c4c"], ["Mint", "#dcefe5"]],
+  [["Blue", "#1c4468"], ["Sky", "#dfebf6"]],
+  [["Plum", "#4d315a"], ["Lilac", "#ebe3f3"]],
+  [["Burgundy", "#652a37"], ["Blush", "#f7e4e2"]],
+  [["Charcoal", "#34393b"], ["Paper", "#f4ecd9"]],
+  [["Black", "#101112"], ["White", "#ffffff"]],
 ];
-const DEFAULT_BACKGROUND = "#185c4c", DEFAULT_LIGHT = "#f4ecd9";
+const BACKGROUNDS = PAIRS.flat();
+const DEFAULT_BACKGROUND = "#185c4c";
 
 const channels = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const toHex = rgb => "#" + rgb.map(c => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, "0")).join("");
@@ -52,10 +57,19 @@ function setBackground(color) {
 
 const validColor = (saved, otherwise) => /^#[0-9a-f]{6}$/.test(saved) ? saved : otherwise;
 const savedBackground = () => validColor(localStorage.background, DEFAULT_BACKGROUND);
-// Light and dark mode each keep their own color, so switching back and forth returns to the one chosen.
-const rememberForMode = color => localStorage[isDark(color) ? "darkBackground" : "lightBackground"] = color;
-const otherModeBackground = () => isDark(savedBackground())
-  ? validColor(localStorage.lightBackground, DEFAULT_LIGHT) : validColor(localStorage.darkBackground, DEFAULT_BACKGROUND);
+/** The color to switch to for the other mode: this one's partner. A color of your own gets the partner of whichever is closest to it. */
+function partner(color) {
+  const from = isDark(color) ? 0 : 1, far = hex => Math.hypot(...channels(hex).map((c, i) => c - channels(color)[i]));
+  return PAIRS.reduce((best, pair) => far(pair[from][1]) < far(best[from][1]) ? pair : best)[1 - from][1];
+}
+/** Switches mode. Switching straight back returns to a color of your own, too. */
+function otherModeBackground() {
+  const now = savedBackground();
+  const next = localStorage.switchedTo === now ? validColor(localStorage.switchedFrom, partner(now)) : partner(now);
+  localStorage.switchedFrom = now;
+  localStorage.switchedTo = next;
+  return next;
+}
 setBackground(savedBackground());
 
 // Name, font, size, style and weight. Sizes differ so that they all look about equally large. Josefin Sans,
