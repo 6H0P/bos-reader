@@ -4,6 +4,7 @@ Nothing here filters content. The displayed text is what was imported;
 `for_speech` only changes how symbols are pronounced.
 """
 import re
+import unicodedata
 
 MAX_LEN = 300
 MIN_LEN = 25
@@ -149,9 +150,49 @@ def _colon(m) -> str:
     return f"{first} {second}" + (f" to {last}" if last else "")
 
 
+# The voice makes up sounds for these. It says others, such as & % + = and the degree sign, correctly.
+_SYMBOLS = {"©": "copyright", "℗": "copyright", "§": "section", "¶": "paragraph"}
+_SITE = re.compile(r"(?<![\w.-])(?:https?://)?(?:www\.)?([\w-]+(?:\.[\w-]+)*)\.(com|org|net|edu|gov|info|io|tv|co\.uk|org\.uk)\b(?:/[^\s)\]>”\"]*)?")
+
+
+def _site(m) -> str:
+    """desiringGod.org/about as "desiring God dot org"."""
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", f"{m[1]}.{m[2]}").replace(".", " dot ") \
+        + (m[0][-1] if m[0][-1] in ".,;:!?" else "")
+
+
+def _symbols(s: str) -> str:
+    s = re.sub(r"\b(copyright)\s*[(]?[©℗][)]?|[©℗]\s*(copyright)\b", r"\1\2", s, flags=re.I)
+    s = re.sub(r"§\s*§", " sections ", s)
+    s = re.sub(r"¶\s*¶", " paragraphs ", s)
+    s = "".join(f" {_SYMBOLS[c]} " if c in _SYMBOLS else c for c in s)
+    # Other pictures and marks, such as emoji and trademark signs, are only for looking at.
+    return re.sub(r"\s*(\S)(?=(.?))", lambda m: m[0] if not _is_picture(m[1]) else "" if not m[2].isalnum() else " ", s, flags=re.S)
+
+
+def _is_picture(c: str) -> bool:
+    return c in "†‡•\u200d\ufe0f" or c != "°" and unicodedata.category(c) == "So" or "\U0001f3fb" <= c <= "\U0001f3ff"
+
+
+def is_symbol(word: str) -> bool:
+    """Whether a word is only signs such as © or &, and not letters, numbers or ordinary punctuation."""
+    return bool(word) and all(unicodedata.category(c)[0] == "S" or c in "§¶&@%#*†‡•" for c in word if not c.isspace())
+
+
+def spoken(s: str, entries: list[dict]) -> str:
+    """What the voice reads, with the listed pronunciations. Those for symbols come first, before symbols are tidied away."""
+    for e in entries:
+        if is_symbol(e["word"]):
+            s = s.replace(e["word"], f" {e['say']} ")
+    return pronounce(for_speech(s), [e for e in entries if not is_symbol(e["word"])])
+
+
 def for_speech(s: str) -> str:
     """What the voice reads. Empty means there is nothing to say (e.g. '* * *')."""
+    s = re.sub(r"([\w.+-]+)@(?=[\w-]+\.\w)", r"\1 at ", s)
+    s = _SITE.sub(_site, s)
     s = re.sub(r"https?://(?:www\.)?([^\s/]+)\S*", r"\1", s)
+    s = _symbols(s)
     s = re.sub(r"\[\d+\]", "", s)
     s = re.sub(r"[*_#~`|]+", "", s)
     s = _MONEY.sub(_money, s)

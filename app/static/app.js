@@ -631,10 +631,32 @@ function hear(word, say) {
 }
 const inDialog = fn => async (...args) => { try { await fn(...args); } catch (e) { $("names-note").textContent = e.message; } };
 
-async function listNames() {
-  $("name-list").replaceChildren(...(await api("/pronunciations")).map(n => {
+let names = [];
+const FEW_NAMES = 6;  // more than this and the list gets a search box and scrolls by itself, so the panel stays the same size
+/** Loads the list again. `show` is a word to bring into view. */
+async function listNames(show) {
+  names = (await api("/pronunciations")).sort((a, b) => byName(a.word, b.word));
+  if (show || names.length <= FEW_NAMES) $("names-find").value = "";
+  showNames();
+  if (!show) return;
+  const row = [...$("name-list").children].find(li => li.dataset.word === show.toLowerCase());
+  if (row) $("name-list").scrollTop = row.offsetTop - $("name-list").offsetTop - $("name-list").clientHeight / 3;
+}
+function showNames() {
+  const many = names.length > FEW_NAMES, words = plain($("names-find").value).split(/\s+/).filter(Boolean);
+  const found = names.filter(n => words.every(w => plain(`${n.word} ${n.say}`).includes(w)));
+  $("names-find").hidden = !many;
+  $("names-find").placeholder = `Search ${names.length} names`;
+  $("name-list").classList.toggle("many", many);
+  if (names.length && !found.length) {
+    const none = document.createElement("li");
+    none.textContent = "No names match your search.";
+    return $("name-list").replaceChildren(none);
+  }
+  $("name-list").replaceChildren(...found.map(n => {
     const li = document.createElement("li"), text = document.createElement("div");
     text.textContent = `${n.word}: ${n.say}`;
+    li.dataset.word = n.word.toLowerCase();
     const button = (label, fn) => {
       const b = document.createElement("button");
       b.textContent = label;
@@ -652,23 +674,26 @@ async function listNames() {
     return li;
   }));
 }
-async function namesChanged(note) {
+$("names-find").oninput = () => { showNames(); $("name-list").scrollTop = 0; };
+async function namesChanged(note, word) {
   listVersion = Date.now();
   loaded = "";
   ready = new Set();
   checked = false;
   if (doc) loadReady();
   $("names-note").textContent = note;
-  await listNames();
+  await listNames(word);
 }
 $("fix").onclick = inDialog(async () => {
   const picked = String(getSelection()).replace(/\s+/g, " ").trim();
   stop();
   $("name-form").reset();
+  $("names-find").value = "";
   $("names-note").textContent = "";
   if (picked && picked.length <= 100) $("word").value = picked;
   $("names").showModal();
   (picked ? $("say") : $("word")).focus();
+  $("name-list").scrollTop = 0;
   await listNames();
 });
 $("hear").onclick = () => {
@@ -680,7 +705,7 @@ $("name-form").onsubmit = inDialog(async e => {
   const word = $("word").value.trim();
   await api("/pronunciations", send("PUT", { word, say: $("say").value }));
   $("name-form").reset();
-  await namesChanged(`Saved ${word}.`);
+  await namesChanged(`Saved ${word}.`, word);
 });
 $("names-close").onclick = () => $("names").close();
 $("names").onclose = () => sampler.pause();

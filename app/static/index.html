@@ -114,49 +114,57 @@
 </main>
 <dialog id="names" aria-labelledby="names-title">
   <h2 id="names-title">Pronunciation</h2>
-  <p class="hint">Spell the name the way it sounds, such as pass-KAL. Select a name in the text before opening this to fill it in.</p>
-  <form id="name-form">
-    <label>Name or word <input id="word" maxlength="100" autocomplete="off"></label>
-    <label>Say it like <input id="say" maxlength="200" autocomplete="off"></label>
-    <div class="row">
-      <button type="button" id="hear">Listen</button>
-      <button class="primary">Save</button>
-    </div>
-  </form>
-  <p id="names-note" class="hint" role="status"></p>
-  <ul id="name-list"></ul>
-  <button id="names-close">Close</button>
+  <div class="body">
+    <p class="hint">Spell the name the way it sounds, such as pass-KAL. Select a name in the text before opening this to fill it in.</p>
+    <form id="name-form">
+      <label>Name or word <input id="word" maxlength="100" autocomplete="off"></label>
+      <label>Say it like <input id="say" maxlength="200" autocomplete="off"></label>
+      <div class="row">
+        <button type="button" id="hear">Listen</button>
+        <button class="primary">Save</button>
+      </div>
+    </form>
+    <p id="names-note" class="hint" role="status"></p>
+    <input type="search" id="names-find" aria-label="Search names" autocomplete="off" hidden>
+    <ul id="name-list"></ul>
+  </div>
+  <button id="names-close" class="close" title="Close" aria-label="Close">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 </dialog>
 <dialog id="collect" aria-labelledby="collect-title">
   <h2 id="collect-title">Collection</h2>
-  <select id="collect-list" aria-labelledby="collect-title"></select>
-  <form id="collect-form">
-    <label for="collect-name">New collection</label>
-    <div class="row">
-      <input id="collect-name" maxlength="60" autocomplete="off">
-      <button class="primary">Add</button>
-    </div>
-  </form>
-  <button id="collect-remove">Remove from collection</button>
+  <div class="body">
+    <select id="collect-list" aria-labelledby="collect-title"></select>
+    <form id="collect-form">
+      <label for="collect-name">New collection</label>
+      <div class="row">
+        <input id="collect-name" maxlength="60" autocomplete="off">
+        <button class="primary">Add</button>
+      </div>
+    </form>
+    <button id="collect-remove">Remove from collection</button>
+  </div>
   <button id="collect-close" class="close" title="Close" aria-label="Close">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 </dialog>
 <div id="voices" popover role="dialog" aria-label="Choose a voice"></div>
 <dialog id="prefs" aria-labelledby="prefs-title">
   <h2 id="prefs-title">Preferences</h2>
-  <fieldset>
-    <legend>Background color</legend>
-    <h3 id="dark-title">Dark</h3>
-    <div class="backgrounds" id="dark-backgrounds" role="group" aria-labelledby="dark-title"></div>
-    <h3 id="light-title">Light</h3>
-    <div class="backgrounds" id="light-backgrounds" role="group" aria-labelledby="light-title"></div>
-    <label id="own-color"><input type="color" id="own"> Choose your own</label>
-  </fieldset>
-  <label id="font-choice">Reading font <select id="font"></select></label>
-  <div id="size-choice">
-    <label for="size">Text size</label> <output id="size-value" for="size"></output>
-    <div><span aria-hidden="true">A</span><input type="range" id="size" step="1"><span aria-hidden="true">A</span></div>
-    <p id="size-sample" aria-hidden="true">The lamp was lit at last.</p>
+  <div class="body">
+    <fieldset>
+      <legend>Background color</legend>
+      <h3 id="dark-title">Dark</h3>
+      <div class="backgrounds" id="dark-backgrounds" role="group" aria-labelledby="dark-title"></div>
+      <h3 id="light-title">Light</h3>
+      <div class="backgrounds" id="light-backgrounds" role="group" aria-labelledby="light-title"></div>
+      <label id="own-color"><input type="color" id="own"> Choose your own</label>
+    </fieldset>
+    <label id="font-choice">Reading font <select id="font"></select></label>
+    <div id="size-choice">
+      <label for="size">Text size</label> <output id="size-value" for="size"></output>
+      <div><span aria-hidden="true">A</span><input type="range" id="size" step="1"><span aria-hidden="true">A</span></div>
+      <p id="size-sample" aria-hidden="true">The lamp was lit at last.</p>
+    </div>
   </div>
   <button id="prefs-close" class="close" title="Close" aria-label="Close">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>

@@ -18,7 +18,7 @@ from .export import Export, file_name
 from .library import Library
 from .model_download import ModelDownload
 from .speech import Speech
-from .text import clean, for_speech, plain_chapters, pronounce
+from .text import clean, for_speech, is_symbol, plain_chapters, spoken as speakable
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_UPLOAD = 100 * 1024 * 1024
@@ -194,7 +194,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         if not s:
             raise HTTPException(404, "No such sentence.")
         entries = await run_in_threadpool(entries_for_speech)
-        spoken = pronounce(for_speech(s["text"]), entries)
+        spoken = speakable(s["text"], entries)
         done = await clip(request, spoken, voice, bool(s["ends_para"]))
         return Response(status_code=204) if prepare and done.status_code == 200 else done
 
@@ -204,7 +204,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         check_voice(voice)
         entries = entries_for_speech()
         return [s["idx"] for s in library.chapter(doc, idx)
-                if speech.ready(pronounce(for_speech(s["text"]), entries), voice, bool(s["ends_para"]))]
+                if speech.ready(speakable(s["text"], entries), voice, bool(s["ends_para"]))]
 
     @app.post("/api/docs/{doc}/chapters/{idx}/export", dependencies=guard)
     def start_export(doc: str, idx: int, voice: str):
@@ -213,7 +213,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         if not lines:
             raise HTTPException(404, "That chapter no longer exists.")
         entries = entries_for_speech()
-        clips = [(pronounce(for_speech(s["text"]), entries), bool(s["ends_para"])) for s in lines]
+        clips = [(speakable(s["text"], entries), bool(s["ends_para"])) for s in lines]
         title = found["title"]
         if len(found["chapters"]) > 1:
             title = f"{title[:80]} - {found['chapters'][idx]['title']}"
@@ -244,8 +244,10 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
     @app.put("/api/pronunciations", dependencies=guard)
     def set_pronunciation(body: PronunciationIn):
         word, say = clean(body.word), clean(body.say)
-        if not for_speech(word) or not for_speech(say):
+        if not word or not for_speech(say):
             raise HTTPException(400, "Fill in both the word and how to say it.")
+        if not for_speech(word) and not is_symbol(word):
+            raise HTTPException(400, "Punctuation can't be given a pronunciation.")
         library.set_pronunciation(word, say)
         return {"ok": True}
 
@@ -263,7 +265,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         if say and hasattr(engine, "respell"):
             say = engine.respell(say)
         entries = [{"word": word, "say": say}] if say else []
-        return await clip(request, pronounce(for_speech(word), entries), voice, False)
+        return await clip(request, speakable(word, entries), voice, False)
 
     app.mount("/", FreshFiles(directory=ROOT / "app" / "static", html=True))
     return app

@@ -7,7 +7,8 @@ your text is never sent anywhere, and nothing is filtered or censored.
 
 - Reads EPUB books, PDFs, text files, and anything you paste in
 - 26 natural voices, American and British
-- Shows headings, quotations, italics and lines of poetry from EPUB books as they were meant to look
+- Shows headings, quotations, italics and lines of poetry from EPUB books as they were meant to look, even in books that
+  don't label them
 - Highlights each sentence as it's read, and remembers your place
 - Keeps your library in collections that you name, with sorting and title search
 - Lets you fix how names are pronounced

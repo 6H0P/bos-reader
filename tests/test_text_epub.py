@@ -1,7 +1,7 @@
 import io, zipfile
 import pytest
 from app import epub
-from app.text import for_speech, paragraphs, place, plain_chapters, sentences
+from app.text import for_speech, is_symbol, paragraphs, place, plain_chapters, sentences, spoken
 
 LONG = "This one is a long enough sentence to stand alone."
 
@@ -34,7 +34,7 @@ def test_paragraphs_and_chapters():
 
 def test_spoken_cleanup():
     assert for_speech("* * *") == ""
-    assert for_speech("See https://www.example.com/a/b?c now [12]") == "See example.com now"
+    assert for_speech("See https://www.example.com/a/b?c now [12]") == "See example dot com now"
 
 def make_epub(encryption=None, body=None):
     b = io.BytesIO()
@@ -64,6 +64,30 @@ def test_epub_styles():
     assert list(zip(paras, book["styles"], strict=True)) == [
         ("One", "title"), ("Plain.", ""), ("Sub", "heading"), ("Loose", "quote"), ("Quoted.", "quote"), ("More.", "quote"),
         ("after", ""), ("Small", "heading"), ("text", ""), ("Continued.", ""), ("Line two", "")]
+
+def test_epub_unlabeled_styles():
+    plain = "<p>" + LONG * 6 + "</p>"
+    def styles(inner, css="", around=plain):
+        book = epub.parse(make_epub(body=f"<html><head><style>{css}</style></head><body>{inner}{around * 3}</body></html>"))
+        paras = [p for _, ps in book["chapters"] for p in ps]
+        return [(p, s) for p, s in zip(paras, book["styles"], strict=True) if LONG not in p and p not in ("Continued.", "Line two")]
+    css = (".big {font-size: 1.6em} .sub {font-weight: bold} .in {margin: 1em 2em} .left {margin-left: 10%} "
+           ".c {text-align: center} .hang {margin-left: 3em; text-indent: -2em}")
+    # A large heading that opens a chapter is its title. Later ones, and those that are only bold, are headings.
+    assert styles('<p class="big">One</p><p><b>Sub</b></p>' + plain + '<p class="big">Two</p><p class="sub">Three</p>', css) == [
+        ("One", "title"), ("Sub", "heading"), ("Two", "heading"), ("Three", "heading")]
+    # Bold sentences, partly bold ones, page numbers and contents lists aren't headings.
+    assert styles('<p class="sub">This matters a lot.</p><p><b>Note</b> well</p><p class="sub">187</p>'
+                  '<div class="toc"><p class="sub">Part One</p></div><p class="sub">— A. Writer</p>', css) == [
+        ("This matters a lot.", ""), ("Note well", ""), ("187", ""), ("Part One", ""), ("— A. Writer", "")]
+    # Quotations are indented, or have a name that says so. Lists and centered text are indented for other reasons.
+    assert styles('<p class="in">Both sides.</p><p class="left">One side.</p><p class="extract">Named.</p><div class="poem"><p>Verse</p></div>'
+                  '<ul class="in"><li>Item.</li></ul><p class="in c">Middle.</p><p class="hang">Hanging.</p><p class="in">• Point.</p>', css) == [
+        ("Both sides.", "quote"), ("One side.", "quote"), ("Named.", "quote"), ("Verse", "quote"),
+        ("Item.", ""), ("Middle.", ""), ("Hanging.", ""), ("• Point.", "")]
+    # What most of the book looks like is plain, whatever that is, and so is a style that's used too much.
+    assert styles('<p class="in">Same.</p>', css, plain.replace("<p>", '<p class="in">')) == [("Same.", "")]
+    assert styles('<p class="in">Odd.</p>', css, plain + plain.replace("<p>", '<p class="left">')) == [("Odd.", "")]
 
 def test_epub_marks():
     def marks(inner, css=""):
@@ -109,6 +133,29 @@ def test_epub_failures():
 ])
 def test_money_and_colons(text, spoken):
     assert for_speech(text) == spoken
+
+@pytest.mark.parametrize("text,said", [
+    ("any copy: © Desiring God. Website: desiringGod.org", "any copy: copyright Desiring God. Website: desiring God dot org"),
+    ("Copyright © 2014, ©2015", "Copyright 2014, copyright 2015"),
+    ("© Copyright 2014", "Copyright 2014"),
+    ("see § 12 and §§ 4–5", "see section 12 and sections 4–5"),
+    ("A Coke®, Kleenex™ and more.", "A Coke, Kleenex and more."),
+    ("She smiled 😀 and left 👍🏽.", "She smiled and left."),
+    ("It ends.† Then • this", "It ends. Then this"),
+    ("Go to www.crossway.org/books/a-b. Then", "Go to crossway dot org. Then"),
+    ("(https://a.example.co.uk/x)", "(a dot example dot co dot uk)"),
+    ("Write to jo.b@example.com today", "Write to jo.b at example dot com today"),
+    # These were fine already, so they and their saved audio stay the same.
+    ("72° & 40% of 2 + 2 = 4 × ½ . . . then", "72° & 40% of 2 + 2 = 4 × ½ . . . then"),
+])
+def test_symbols_and_sites(text, said):
+    assert for_speech(text) == said
+
+def test_pronouncing_symbols():
+    e = [{"word": "©", "say": "all rights reserved"}, {"word": "God", "say": "gahd"}]
+    assert spoken("© God 😀", e) == "all rights reserved gahd"
+    assert spoken("a ™ b", []) == "a b"
+    assert is_symbol("©") and is_symbol("&") and not is_symbol(".") and not is_symbol("a©") and not is_symbol("")
 
 def test_pronounce():
     from app.text import pronounce

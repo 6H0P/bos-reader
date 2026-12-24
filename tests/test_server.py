@@ -127,6 +127,8 @@ def test_pronunciations(ctx):
     c.get(url)
     assert e.calls[-1] == "rass-KOL-nih-koff's landlady waited below, as usual."
     assert c.put("/api/pronunciations", json={"word": "x", "say": " "}).status_code == 400
+    assert c.put("/api/pronunciations", json={"word": "©", "say": "copyright"}).status_code == 200
+    assert c.put("/api/pronunciations", json={"word": ".", "say": "dot"}).status_code == 400
     assert c.get("/api/pronunciations/preview", params={"word": "Fyodor", "say": "/abc/", "voice": "v"}).status_code == 200
     assert e.calls[-1] == "⟦abc⟧"
     assert c.request("DELETE", "/api/pronunciations", params={"word": "Raskolnikov"}).status_code == 200
