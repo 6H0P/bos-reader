@@ -22,6 +22,10 @@ CREATE TABLE IF NOT EXISTS sentences(
 -- In a table of its own so that versions from before collections can still open the library.
 CREATE TABLE IF NOT EXISTS collections(
   doc TEXT PRIMARY KEY REFERENCES docs(id) ON DELETE CASCADE, name TEXT NOT NULL COLLATE NOCASE);
+-- Paragraphs that aren't plain text: 'title', 'heading' or 'quote'. Separate for the same reason.
+CREATE TABLE IF NOT EXISTS styles(
+  doc TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE, para INTEGER NOT NULL,
+  style TEXT NOT NULL, PRIMARY KEY(doc, para)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS pronunciations(
   word TEXT PRIMARY KEY COLLATE NOCASE, say TEXT NOT NULL);
 """
@@ -62,7 +66,8 @@ class Library:
         finally:
             db.close()
 
-    def add(self, title, author, chapters) -> str:
+    def add(self, title, author, chapters, styles=()) -> str:
+        """`styles` has one entry for each paragraph of the whole document, empty for plain text."""
         doc, now = uuid.uuid4().hex, time.time()
         chapter_rows, rows, para_no, chars = [], [], 0, 0
         for c, (name, paras) in enumerate(chapters):
@@ -81,6 +86,7 @@ class Library:
                        (doc, title, author, now, now, len(rows), chars))
             db.executemany("INSERT INTO chapters VALUES(?,?,?,?,?,?)", chapter_rows)
             db.executemany("INSERT INTO sentences VALUES(?,?,?,?,?)", rows)
+            db.executemany("INSERT INTO styles VALUES(?,?,?)", [(doc, n, s) for n, s in enumerate(styles) if s])
         return doc
 
     def list(self):
@@ -100,7 +106,9 @@ class Library:
     def chapter(self, doc, idx):
         with self._db() as db:
             return [dict(r) for r in db.execute(
-                "SELECT s.idx, s.para, s.ends_para, s.text FROM sentences s JOIN chapters c ON c.doc=s.doc "
+                "SELECT s.idx, s.para, s.ends_para, s.text, COALESCE(y.style, '') AS style "
+                "FROM sentences s JOIN chapters c ON c.doc=s.doc "
+                "LEFT JOIN styles y ON y.doc=s.doc AND y.para=s.para "
                 "WHERE s.doc=? AND c.idx=? AND s.idx>=c.first AND s.idx<c.first+c.count "
                 "ORDER BY s.idx", (doc, idx))]
 

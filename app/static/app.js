@@ -257,6 +257,8 @@ async function openDoc(id) {
 
 const chapterOf = i => doc.chapters.findLast(c => c.first <= i && c.count).idx;
 
+const TAGS = { title: "h2", heading: "h3", quote: "blockquote" };  // anything else is a plain paragraph
+
 async function showChapter(idx, t) {
   const rows = await api(`/docs/${doc.id}/chapters/${idx}`);
   if (t !== turn) return false;
@@ -265,7 +267,7 @@ async function showChapter(idx, t) {
   const paras = [];
   let last = null, p;
   for (const s of rows) {
-    if (s.para !== last) { paras.push(p = document.createElement("p")); last = s.para; }
+    if (s.para !== last) { paras.push(p = document.createElement(TAGS[s.style] || "p")); last = s.para; }
     const span = document.createElement("span");
     span.textContent = s.text;
     span.dataset.i = s.idx;

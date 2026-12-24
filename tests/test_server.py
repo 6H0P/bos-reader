@@ -70,6 +70,19 @@ def test_files(ctx):
     assert up("n.docx", b"x").status_code == 415
     assert up("n.PDF", b"x").status_code == 400
 
+def test_styles(ctx, tmp_path):
+    _, c = ctx
+    body = f"<html><body><h2>Sub</h2><blockquote><p>{'A sentence that is long enough. ' * 2}</p></blockquote><p>Plain.</p></body></html>"
+    id = c.post("/api/docs/file", files={"file": ("b.epub", make_epub(body=body))}).json()["id"]
+    styles = lambda: [s["style"] for s in c.get(f"/api/docs/{id}/chapters/0").json()]
+    assert styles() == ["heading", "quote", "quote", "", ""]
+    import sqlite3
+    with sqlite3.connect(tmp_path / "library.db") as db:
+        db.execute("DROP TABLE styles")  # a library from before 0.8
+    c = TestClient(create_app(FakeEngine(), tmp_path), base_url="http://localhost", headers={"X-Reader": "1"})
+    assert styles() == [""] * 5
+    assert c.delete(f"/api/docs/{id}").status_code == 200
+
 def test_other_sites_are_refused(ctx):
     _, c = ctx
     assert c.post("/api/docs/text", json={"text": "x"}, headers={"X-Reader": ""}).status_code == 403

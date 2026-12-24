@@ -77,7 +77,12 @@ header { position: sticky; top: 0; display: flex; gap: 12px; align-items: center
 #doc-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chapters { max-width: 40vw; min-width: 0; }
 #page { max-width: 720px; margin: 0 auto; padding: 16vh 20px 80vh; font: var(--reading-font, 19px/1.7 Charter, Georgia, serif); overflow-wrap: break-word; }
-#page p { margin: 0 0 1em; }
+#page > * { margin: 0 0 1em; }
+#page > h2, #page > h3 { font-weight: 700; line-height: 1.35; }
+#page > h2 { font-size: 1.5em; }
+#page > h3 { font-size: 1.2em; margin-top: 1.8em; }
+#page > :first-child { margin-top: 0; }
+#page > blockquote { font-size: .92em; margin-inline: 2.2em 1em; }
 #page span { cursor: pointer; border-radius: 3px; }
 #page span:hover { text-decoration: underline; text-decoration-color: var(--line); }
 #page .now { background: var(--mark); box-shadow: 0 0 0 3px var(--mark); }

@@ -56,6 +56,15 @@ def test_epub():
         ("First", ["First", "Loose café text", "Inside. After", "tail", "Continued."]),
         ("Third", ["Line two"])]
 
+def test_epub_styles():
+    body = ("<html><body><h1>One</h1><p>Plain.</p><h2><div>Sub</div></h2><blockquote>Loose<p>Quoted.</p><p>More.</p></blockquote>"
+            "after<div><h4>Small</h4>text</div></body></html>")
+    book = epub.parse(make_epub(body=body))
+    paras = [p for _, ps in book["chapters"] for p in ps]
+    assert list(zip(paras, book["styles"], strict=True)) == [
+        ("One", "title"), ("Plain.", ""), ("Sub", "heading"), ("Loose", "quote"), ("Quoted.", "quote"), ("More.", "quote"),
+        ("after", ""), ("Small", "heading"), ("text", ""), ("Continued.", ""), ("Line two", "")]
+
 def test_epub_failures():
     with pytest.raises(epub.EpubError, match="valid EPUB"):
         epub.parse(b"nope")

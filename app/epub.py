@@ -62,34 +62,44 @@ def _is_note_marker(el) -> bool:
     return _tag(el) == "sup" and bool(_find(el, "a")) and bool(re.fullmatch(r"[\[(]?[\d*†‡]+[\])]?", text))
 
 
-def _blocks(body) -> list[tuple[str, str]]:
-    """(tag, text) for each block of text, in reading order."""
+def _style(tag, outer) -> str:
+    """How a block should look. Anything inside a heading or quotation looks like it."""
+    if tag == "h1":
+        return "title"
+    if re.fullmatch("h[2-6]", tag):
+        return "heading"
+    return "quote" if tag == "blockquote" else outer
+
+
+def _blocks(body) -> list[tuple[str, str, str]]:
+    """(tag, text, style) for each block of text, in reading order."""
     out, buf = [], []
 
-    def flush(tag):
+    def flush(tag, style):
         text = clean("".join(buf))
         buf.clear()
         if text:
-            out.append((tag, text))
+            out.append((tag, text, style))
 
-    def walk(el, block):
+    def walk(el, block, style):
         tag = _tag(el)
         if tag and tag not in _SKIP and not _is_note_marker(el):
             is_block = tag in _BLOCK
             if is_block:
-                flush(block)
+                flush(block, style)
             inner = tag if is_block else block
+            looks = _style(tag, style) if is_block else style
             if tag == "br":
                 buf.append(" ")
             buf.append(el.text or "")
             for child in el:
-                walk(child, inner)
+                walk(child, inner, looks)
             if is_block:
-                flush(inner)
+                flush(inner, looks)
         buf.append(el.tail or "")
 
-    walk(body, "body")
-    flush("body")
+    walk(body, "body", "")
+    flush("body", "")
     return out
 
 
@@ -162,6 +172,7 @@ def _parse(data: bytes) -> dict:
     toc = _toc(book, opf_dir, manifest, spines[0])
 
     chapters: list[tuple[str, list[str]]] = []
+    styles: list[str] = []  # one for each paragraph, counted through the whole book
     for ref in _find(spines[0], "itemref"):
         item = manifest.get(ref.get("idref"))
         if not item or ref.get("linear") == "no" or "nav" in item["props"].split():
@@ -184,9 +195,10 @@ def _parse(data: bytes) -> dict:
         blocks = _blocks(body)
         if not blocks:
             continue
-        heading = next((t for tag, t in blocks if tag in ("h1", "h2", "h3")), "")
+        heading = next((t for tag, t, _ in blocks if tag in ("h1", "h2", "h3")), "")
         title = toc.get(item["path"]) or heading
-        paras = [t for _, t in blocks]
+        paras = [t for _, t, _ in blocks]
+        styles.extend(s for _, _, s in blocks)
         if title or not chapters:
             chapters.append((title or "Start", paras))
         else:
@@ -194,4 +206,4 @@ def _parse(data: bytes) -> dict:
             chapters[-1][1].extend(paras)
     if not chapters:
         raise EpubError("No readable text was found in this EPUB. It may contain only images.")
-    return {"title": meta("title") or "Untitled", "author": meta("creator"), "chapters": chapters}
+    return {"title": meta("title") or "Untitled", "author": meta("creator"), "chapters": chapters, "styles": styles}
