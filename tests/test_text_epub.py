@@ -151,6 +151,76 @@ def test_money_and_colons(text, spoken):
 def test_symbols_and_sites(text, said):
     assert for_speech(text) == said
 
+@pytest.mark.parametrize("text, said", [
+    ("Minneapolis, MN 55402", "Minneapolis, Minnesota, five five four oh two"),
+    ("Post Office Box 2901 Minneapolis MN 55402-2901.", "Post Office Box 2901 Minneapolis Minnesota, five five four oh two, two nine oh one."),
+    ("He lives in Duluth, MN.", "He lives in Duluth, Minnesota."),
+    ("Wheaton, IL: Crossway, 1994", "Wheaton, Illinois: Crossway, 1994"),
+    ("Eugene, OR: Wipf & Stock", "Eugene, Oregon: Wipf & Stock"),
+    ("(Grand Rapids, MI: Baker) and Philadelphia, PA", "(Grand Rapids, Michigan: Baker) and Philadelphia, Pennsylvania"),
+    ("She moved to MN last year.", "She moved to Minnesota last year."),
+    ("Born in Duluth, Minn. He left early.", "Born in Duluth, Minnesota, He left early."),
+    ("Born in Duluth, Minn.", "Born in Duluth, Minnesota."),
+    ("Princeton, N.J., is small.", "Princeton, New Jersey, is small."),
+    ("Washington, DC 20001", "Washington, D C, two oh oh oh one"),
+    # Not states
+    ("Jane Roe, MD, and John Roe, MA", "Jane Roe, MD, and John Roe, MA"),
+    ("Compare the Vulgate, MT, and LXX.", "Compare the Vulgate, MT, and LXX."),
+    ("Yes, OK. Yes, Pa. Yes, Miss.", "Yes, OK. Yes, Pa. Yes, Miss."),
+    ("Jesus, IN whom we live", "Jesus, IN whom we live"),
+    ("David Brainerd, CT Studd, and others", "David Brainerd, CT Studd, and others"),
+    ("12 Monroe Street, NE, Atlanta", "12 Monroe Street, NE, Atlanta"),
+    ("He moved to Omaha, NE.", "He moved to Omaha, Nebraska."),
+    ("Palestine, NE of Egypt", "Palestine, NE of Egypt"),
+    ("LIVE, OR DIE, ME AND YOU", "LIVE, OR DIE, ME AND YOU"),
+    ("Take it OR leave it, HI there", "Take it OR leave it, HI there"),
+])
+def test_states(text, said):
+    assert for_speech(text) == said
+
+@pytest.mark.parametrize("text, said", [
+    ("He gave it—his life—freely.", "He gave it, — his life, — freely."),
+    ("He stopped -- and ran – home.", "He stopped, — and ran, — home."),
+    ("Really?—yes,—really", "Really? — yes, — really"),
+    ("pp. 12–15 and 1910—1915, the London–Paris train", "pp. 12–15 and 1910—1915, the London–Paris train"),
+    ("In 1910—a hard year—he left", "In 1910, — a hard year, — he left"),
+    ("“But I—” she said", "“But I—” she said"),
+    ("a well-known man", "a well-known man"),
+])
+def test_dashes(text, said):
+    assert for_speech(text) == said
+
+
+def test_pauses_at_dashes_and_colons():
+    import numpy as np
+    from app.speech import COLON_PAUSE, DASH_PAUSE, lengthen_pauses
+    rate = 24000
+    tone, hush = np.full(rate, 0.3, np.float32), np.zeros(rate // 8, np.float32)
+    clip = np.concatenate([tone, hush, tone])
+    longer = lengthen_pauses("one two three, — one two three", clip, rate)
+    assert abs(len(longer) - 2 * rate - rate * DASH_PAUSE) <= rate // 50 and (longer != 0).sum() == 2 * rate
+    longer = lengthen_pauses("one two three: one two three", clip, rate)
+    assert abs(len(longer) - 2 * rate - rate * COLON_PAUSE) <= rate // 50 and (longer != 0).sum() == 2 * rate
+    assert lengthen_pauses("one two 10:30 one two 1", clip, rate) is clip
+    assert lengthen_pauses("one two three one two three", clip, rate) is clip
+    assert len(lengthen_pauses("a, — one two three one two three one two three", clip, rate)) == len(clip)  # not near the dash
+    assert len(lengthen_pauses("one, — two", np.zeros(rate, np.float32), rate)) == rate
+
+
+def test_subheads():
+    from app.text import subheads
+    long = "You are permitted and encouraged to reproduce and distribute this material in any format."
+    br = lambda *lines: (" ".join(lines), [[sum(len(x) + 1 for x in lines[:n]), 0, "br"] for n in range(1, len(lines))])
+    title = "IF GOD IS GLORIFIED IN US WHEN WE ARE SATISFIED IN HIM:"
+    assert subheads(*br(title, "FIFTEEN IMPLICATIONS")) == [title, "FIFTEEN IMPLICATIONS"]
+    assert subheads(*br("Permissions", long)) == ["Permissions", long]
+    assert subheads(*br("Go Now", "He got up and went.")) == ["Go Now", "He got up and went."]
+    assert subheads(*br("Chapter 1", "THE TASK")) == ["Chapter 1", "THE TASK"]
+    for whole in (br("The Lord is my shepherd", "I shall not want"), br("He said this,", long), br("And the angel said to them:", "Fear not"), br("and so", long), br("There are a lot of things you can do with Project", "Gutenberg " + long), br("THE OBSTACLE OF", "LEGALISM"), br("Judgment", "Is Coming!"), br("CHAPTER", "ONE"),
+                  br("Tyger Tyger", "Burning bright", "In the forests of the night"), (long, []), (long, [[0, 0, "br"], [4, 7, "i"]])):
+        assert subheads(*whole) == [whole[0]]
+
+
 def test_pronouncing_symbols():
     e = [{"word": "©", "say": "all rights reserved"}, {"word": "God", "say": "gahd"}]
     assert spoken("© God 😀", e) == "all rights reserved gahd"

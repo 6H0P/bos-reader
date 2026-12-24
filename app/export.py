@@ -55,10 +55,10 @@ class Export:
             joined, finished = self.dir / f"{job['id']}.wav", self.dir / f"{job['id']}.m4a"
             # Copied as we go, since a long chapter may not all fit in the saved audio at once.
             with wave.open(str(joined), "wb") as out:
-                for spoken, ends_para in clips:
+                for spoken, ends in clips:
                     if self._job is not job:
                         break
-                    with wave.open(str(self.speech.get(spoken, voice, ends_para)), "rb") as clip:
+                    with wave.open(str(self.speech.get(spoken, voice, ends)), "rb") as clip:
                         if not job["done"]:
                             out.setparams(clip.getparams())
                         out.writeframes(clip.readframes(clip.getnframes()))

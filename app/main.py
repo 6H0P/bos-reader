@@ -17,8 +17,8 @@ from .engine import QwenEngine
 from .export import Export, file_name
 from .library import Library
 from .model_download import ModelDownload
-from .speech import Speech
-from .text import clean, for_speech, is_symbol, plain_chapters, spoken as speakable
+from .speech import HEADING, PARAGRAPH, PLAIN, Speech
+from .text import clean, for_speech, is_symbol, plain_chapters, spoken as speakable, subheads
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_UPLOAD = 100 * 1024 * 1024
@@ -81,14 +81,20 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         if voice not in {v["id"] for v in engine.voices()}:
             raise HTTPException(404, "Unknown voice.")
 
-    async def clip(request, spoken, voice, ends_para):
-        path = speech.cached(spoken, voice, ends_para)
+    def to_say(s, entries):
+        """What to read for a sentence, with a line for each subhead in it, and what it's the end of."""
+        said = [speakable(part, entries) for part in subheads(s["text"], s["marks"])]
+        ends = PLAIN if not s["ends_para"] else HEADING if s["style"] in ("title", "heading") else PARAGRAPH
+        return "\n".join(x for x in said if x), ends
+
+    async def clip(request, spoken, voice, ends):
+        path = speech.cached(spoken, voice, ends)
         if path is None:
             async with queue:
                 # Skip work the page gave up on, e.g. after jumping elsewhere.
                 if await request.is_disconnected():
                     return Response(status_code=499)
-                path = await run_in_threadpool(speech.get, spoken, voice, ends_para)
+                path = await run_in_threadpool(speech.get, spoken, voice, ends)
         return FileResponse(path, media_type="audio/wav",
                             headers={"Cache-Control": "private, max-age=3600"})
 
@@ -194,8 +200,8 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         if not s:
             raise HTTPException(404, "No such sentence.")
         entries = await run_in_threadpool(entries_for_speech)
-        spoken = speakable(s["text"], entries)
-        done = await clip(request, spoken, voice, bool(s["ends_para"]))
+        spoken, ends = to_say(s, entries)
+        done = await clip(request, spoken, voice, ends)
         return Response(status_code=204) if prepare and done.status_code == 200 else done
 
     @app.get("/api/docs/{doc}/chapters/{idx}/ready")
@@ -203,8 +209,8 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         """Which sentences of a chapter already have audio in this voice."""
         check_voice(voice)
         entries = entries_for_speech()
-        return [s["idx"] for s in library.chapter(doc, idx)
-                if speech.ready(speakable(s["text"], entries), voice, bool(s["ends_para"]))]
+        said = [(s["idx"], *to_say(s, entries)) for s in library.chapter(doc, idx)]
+        return [i for i, spoken, ends in said if speech.ready(spoken, voice, ends)]
 
     @app.post("/api/docs/{doc}/chapters/{idx}/export", dependencies=guard)
     def start_export(doc: str, idx: int, voice: str):
@@ -213,7 +219,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         if not lines:
             raise HTTPException(404, "That chapter no longer exists.")
         entries = entries_for_speech()
-        clips = [(speakable(s["text"], entries), bool(s["ends_para"])) for s in lines]
+        clips = [to_say(s, entries) for s in lines]
         title = found["title"]
         if len(found["chapters"]) > 1:
             title = f"{title[:80]} - {found['chapters'][idx]['title']}"
@@ -265,7 +271,7 @@ def create_app(engine, data_dir: Path, download=None) -> FastAPI:
         if say and hasattr(engine, "respell"):
             say = engine.respell(say)
         entries = [{"word": word, "say": say}] if say else []
-        return await clip(request, speakable(word, entries), voice, False)
+        return await clip(request, speakable(word, entries), voice, PLAIN)
 
     app.mount("/", FreshFiles(directory=ROOT / "app" / "static", html=True))
     return app

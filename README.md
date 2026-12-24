@@ -6,7 +6,7 @@ A Mac app that reads your books and articles aloud in natural voices. Everything
 your text is never sent anywhere, and nothing is filtered or censored.
 
 - Reads EPUB books, PDFs, text files, and anything you paste in
-- 26 natural voices, American and British
+- 33 natural voices, American and British
 - Shows headings, quotations, italics and lines of poetry from EPUB books as they were meant to look, even in books that
   don't label them
 - Highlights each sentence as it's read, and remembers your place
@@ -43,6 +43,7 @@ After the voice download, BOS Reader works offline.
 - To rename something, point at it in the library and click the pencil. Your original file isn't changed.
 - To put something in a collection, click its tag button in the library, or the tag at the top while reading. The menu
   next to **Your library** then shows one collection at a time. Each item can be in one collection.
+- At the end of a chapter, click **Continue**, or scroll to the bottom and then scroll again.
 - Click any sentence to start reading from there. Space plays and pauses; the left and right arrows skip a sentence.
 - Click **Options** at the bottom right to change the voice or speed, or to export the chapter as an M4A file.
 - For faster speeds, click **Prepare whole chapter** first so the voice can get ahead of you.

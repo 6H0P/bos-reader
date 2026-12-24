@@ -257,6 +257,8 @@ async function openDoc(id) {
 
 const chapterOf = i => doc.chapters.findLast(c => c.first <= i && c.count).idx;
 
+const nextChapter = () => doc.chapters.find(c => c.idx > chapter && c.count);
+
 const TAGS = { title: "h2", heading: "h3", quote: "blockquote" };  // anything else is a plain paragraph
 
 /** Puts a sentence in the paragraph `p`, with its italics and line breaks. */
@@ -296,6 +298,7 @@ async function showChapter(idx, t) {
   checked = false;
   loadReady();
   $("chapters").value = idx;
+  $("next-chapter").hidden = !nextChapter();
   cancelAnimationFrame(easing);
   scrollTo(0, 0);
   return true;
@@ -515,6 +518,47 @@ addEventListener("wheel", e => { if (e.deltaY && !e.ctrlKey) letGo(); }, { passi
 addEventListener("touchmove", letGo, { passive: true });
 addEventListener("keydown", e => {
   if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key) && !e.target.closest("input, select, textarea")) letGo();
+});
+
+// ---------- on to the next chapter ----------
+// Scrolling on past the end opens the next chapter. It takes a fresh push once you're at the bottom, so the glide after
+// a fast flick doesn't skip a chapter. While a voice is reading, only the button moves on, so scrolling can't cut it off.
+const PAUSE_BETWEEN_PUSHES = 150;  // ms without a wheel event; a glide sends them far closer together
+let lastWheel = 0, pushing = false;
+
+const atEnd = () => scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+const canScrollOn = () => doc && !playing && atEnd() && nextChapter() && !document.querySelector("dialog[open], :popover-open");
+const goOn = () => jump(nextChapter().first, playing);
+$("next-chapter").onclick = goOn;
+
+addEventListener("wheel", e => {
+  if (e.ctrlKey || !e.deltaY) return;
+  const fresh = e.timeStamp - lastWheel > PAUSE_BETWEEN_PUSHES;
+  lastWheel = e.timeStamp;
+  if (fresh) pushing = e.deltaY > 0 && !!canScrollOn();
+  if (!pushing || e.deltaY < 0) return;
+  pushing = false;
+  holdStill();
+  goOn();
+}, { passive: true });
+
+/** Ignores the rest of the push that opened the chapter, so it starts at the top. */
+function holdStill() {
+  let last = performance.now();
+  const swallow = e => {
+    if (e.timeStamp - last > PAUSE_BETWEEN_PUSHES) return removeEventListener("wheel", swallow, true);
+    last = e.timeStamp;
+    lastWheel = e.timeStamp;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  addEventListener("wheel", swallow, { capture: true, passive: false });
+}
+addEventListener("keydown", e => {
+  if (!["ArrowDown", "PageDown", "End"].includes(e.key) || e.repeat || e.metaKey || e.altKey || e.ctrlKey) return;
+  if (e.target.closest("input, select, textarea") || !canScrollOn()) return;
+  e.preventDefault();
+  goOn();
 });
 
 function showProgress() {
@@ -776,24 +820,44 @@ for (const [name, color] of BACKGROUNDS) {
   $(isDark(color) ? "dark-backgrounds" : "light-backgrounds").append(b);
 }
 $("own").oninput = () => pickBackground($("own").value);
+// Not a system menu: those draw every name in the font that's chosen, instead of its own.
+const fontColumns = document.createElement("div");
+fontColumns.className = "voice-columns";
 for (const style of ["Serif", "Sans-serif"]) {
-  const group = document.createElement("optgroup");
-  group.label = style;
-  group.append(...FONTS.filter(f => f[3] === style).map(([name, family, , , weight]) => {
-    const option = new Option(name);
-    option.style.fontFamily = family;
-    option.style.fontWeight = weight;
-    return option;
+  const column = document.createElement("div"), h = document.createElement("h3");
+  column.setAttribute("role", "group");
+  column.setAttribute("aria-label", h.textContent = style);
+  column.append(h, ...FONTS.filter(f => f[3] === style).map(([name, family, , , weight]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.font = b.textContent = name;
+    b.style.fontFamily = family;
+    b.style.fontWeight = weight;
+    b.onclick = () => {
+      $("fonts").hidePopover();
+      localStorage.font = name;
+      fontChanged();
+    };
+    return b;
   }));
-  $("font").append(group);
+  fontColumns.append(column);
 }
+$("fonts").append(fontColumns);
+$("fonts").addEventListener("beforetoggle", e => {
+  if (e.newState !== "open") return;
+  // Above or below the button, wherever there's more room.
+  const box = $("font-open").getBoundingClientRect(), above = box.top, below = innerHeight - box.bottom, up = above > below;
+  Object.assign($("fonts").style, { left: box.left + "px", width: box.width + "px", maxHeight: Math.max(above, below) - 16 + "px",
+    top: up ? "auto" : box.bottom + 6 + "px", bottom: up ? innerHeight - box.top + 6 + "px" : "auto" });
+});
 function showFont() {
   const [name, family, , , weight] = savedFont();
-  $("font").value = name;
+  $("font-open").textContent = name;
+  for (const b of $("fonts").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.font === name);
   $("size").value = savedSize();
   $("size-value").textContent = savedSize() + " px";
-  $("font").style.fontFamily = family;
-  $("font").style.fontWeight = weight;
+  $("font-open").style.fontFamily = family;
+  $("font-open").style.fontWeight = weight;
 }
 function fontChanged() {
   setFont(savedFont());
@@ -804,10 +868,6 @@ function fontChanged() {
     follow();
   }
 }
-$("font").onchange = () => {
-  localStorage.font = $("font").value;
-  fontChanged();
-};
 $("size").min = SMALLEST;
 $("size").max = LARGEST;
 $("size").oninput = () => {
@@ -858,7 +918,7 @@ function showDownload(d) {
   $("get-voices-text").textContent = working ? `Downloading: ${gb(d.done)} of ${gb(d.total)} GB. You can add books while you wait.`
     : d.error ? d.error
     : started ? `Paused at ${gb(d.done)} of ${gb(d.total)} GB.`
-    : `BOS Reader needs its voices before it can read aloud. It's a one-time download of ${gb(d.total)} GB from Hugging Face with 26 voices, American and British, and then everything works offline.`;
+    : `BOS Reader needs its voices before it can read aloud. It's a one-time download of ${gb(d.total)} GB from Hugging Face with 33 voices, American and British, and then everything works offline.`;
   $("get-voices-bar").hidden = !working && !started;
   $("get-voices-bar").max = d.total;
   $("get-voices-bar").value = d.done;
@@ -873,7 +933,7 @@ function showDownload(d) {
 async function fillVoices() {
   const voices = await api("/voices");
   $("voice").replaceChildren(...voices.map(v => new Option(v.name, v.id)));
-  for (const id of [localStorage.readerVoice, "q_alistair"]) {
+  for (const id of [localStorage.readerVoice, "q_george"]) {
     if (id) $("voice").value = id;
     if (id && $("voice").value === id) break;
   }
@@ -920,24 +980,33 @@ $("voices").addEventListener("beforetoggle", e => {
   $("voices").style.bottom = document.querySelector("footer").offsetHeight + 10 + "px";
   $("voices").style.maxHeight = innerHeight - document.querySelector("footer").offsetHeight - 24 + "px";
 });
-$("voices").addEventListener("toggle", e => {
-  if (e.newState === "open") $("voices").querySelector('[aria-pressed="true"]')?.focus();
-});
-addEventListener("resize", () => { if ($("voices").matches(":popover-open")) $("voices").hidePopover(); });
-$("voices").addEventListener("wheel", e => e.stopPropagation(), { passive: true });
-// Arrow keys move around the columns.
-$("voices").addEventListener("keydown", e => {
-  const move = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
-  if (!move) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const column = e.target.closest(".voice-columns > div");
-  if (!column) return;
-  const row = [...column.querySelectorAll("button")].indexOf(e.target);
-  const columns = [...column.parentNode.children];
-  const names = columns[columns.indexOf(column) + move[0]]?.querySelectorAll("button");
-  names?.[move[0] ? Math.min(row, names.length - 1) : row + move[1]]?.focus();
-});
+// Both menus of names work the same way.
+for (const menu of [$("voices"), $("fonts")]) {
+  menu.addEventListener("toggle", e => {
+    if (e.newState === "open") menu.querySelector('[aria-pressed="true"]')?.focus();
+  });
+  addEventListener("resize", () => { if (menu.matches(":popover-open")) menu.hidePopover(); });
+  menu.addEventListener("wheel", e => e.stopPropagation(), { passive: true });
+  // Escape closes only the menu, not the panel behind it. Arrow keys move around the columns.
+  menu.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      return menu.hidePopover();
+    }
+    const move = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const column = e.target.closest(".voice-columns > div");
+    if (!column) return;
+    const row = [...column.querySelectorAll("button")].indexOf(e.target);
+    const columns = [...column.parentNode.children];
+    const names = columns[columns.indexOf(column) + move[0]]?.querySelectorAll("button");
+    names?.[move[0] ? Math.min(row, names.length - 1) : row + move[1]]?.focus();
+  });
+}
+$("prefs").querySelector(".body").addEventListener("scroll", () => $("fonts").hidePopover());
 
 const route = attempt(async () => {
   const id = location.hash.slice(1);

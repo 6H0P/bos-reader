@@ -6,10 +6,21 @@ BOS Reader's own code is under the GNU General Public License, version 3 (see `L
 
 - **Qwen3-TTS** by the Qwen team, Apache 2.0. The app downloads the
   [mlx-community conversion](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit).
-- Twenty of the Qwen voices are based on short public domain recordings by volunteer readers at
+- Nineteen of the Qwen voices are based on short public domain recordings by volunteer readers at
   [LibriVox](https://librivox.org), taken from the [voice-zero](https://github.com/OwenTyme/voice-zero) collection (CC0).
   The names in the app are made up. The readers are not involved with BOS Reader and have not endorsed it.
   If one of these voices is based on yours and you would like it removed, open an issue.
+- Robin and Quinn are based on recordings given to the
+  [Unmute Voice Donation Project](https://unmute.sh/voice-donation) by Kyutai (CC0). These names are made up too, and the
+  donors are not involved with BOS Reader and have not endorsed it.
+- Imogen, Phoebe, Isla, Rupert and Miles are based on recordings from the
+  [CSTR VCTK Corpus](https://doi.org/10.7488/ds/2645) (version 0.92) by Christophe Veaux, Junichi Yamagishi and Kirsten MacDonald,
+  The Centre for Speech Technology Research, University of Edinburgh, copyright 2019, under the
+  [Creative Commons Attribution 4.0 license](https://creativecommons.org/licenses/by/4.0/). For each voice, two sentences were
+  joined, trimmed, set to an even volume and converted to 24 kHz. The names are made up, and neither the speakers nor the
+  university are involved with BOS Reader or have endorsed it.
+- George copies a short clip made with the synthetic voice UK_George in
+  [Ming-3.0-tts](https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B) by inclusionAI, MIT license.
 - Edmund, Hugh, Julian, Callum, Arthur and Sebastian are synthetic voices made with Qwen3-TTS VoiceDesign.
 
 ## Fonts

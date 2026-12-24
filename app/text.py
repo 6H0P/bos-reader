@@ -161,6 +161,68 @@ def _site(m) -> str:
         + (m[0][-1] if m[0][-1] in ".,;:!?" else "")
 
 
+_STATES = dict(p.split("=") for p in """AL=Alabama AK=Alaska AZ=Arizona AR=Arkansas CA=California CO=Colorado CT=Connecticut
+DE=Delaware DC=D_C FL=Florida GA=Georgia HI=Hawaii ID=Idaho IL=Illinois IN=Indiana IA=Iowa KS=Kansas KY=Kentucky LA=Louisiana
+ME=Maine MD=Maryland MA=Massachusetts MI=Michigan MN=Minnesota MS=Mississippi MO=Missouri MT=Montana NE=Nebraska NV=Nevada
+NH=New_Hampshire NJ=New_Jersey NM=New_Mexico NY=New_York NC=North_Carolina ND=North_Dakota OH=Ohio OK=Oklahoma OR=Oregon
+PA=Pennsylvania PR=Puerto_Rico RI=Rhode_Island SC=South_Carolina SD=South_Dakota TN=Tennessee TX=Texas UT=Utah VT=Vermont
+VA=Virginia WA=Washington WV=West_Virginia WI=Wisconsin WY=Wyoming
+Ala.=Alabama Ariz.=Arizona Ark.=Arkansas Calif.=California Colo.=Colorado Conn.=Connecticut Del.=Delaware Fla.=Florida
+Ga.=Georgia Ill.=Illinois Ind.=Indiana Kan.=Kansas Ky.=Kentucky Mass.=Massachusetts Md.=Maryland Mich.=Michigan
+Minn.=Minnesota Miss.=Mississippi Mo.=Missouri Mont.=Montana Neb.=Nebraska Nev.=Nevada Okla.=Oklahoma Ore.=Oregon
+Pa.=Pennsylvania Tenn.=Tennessee Tex.=Texas Va.=Virginia Vt.=Vermont Wash.=Washington Wis.=Wisconsin Wyo.=Wyoming
+N.C.=North_Carolina N.D.=North_Dakota N.H.=New_Hampshire N.J.=New_Jersey N.M.=New_Mexico N.Y.=New_York R.I.=Rhode_Island
+S.C.=South_Carolina S.D.=South_Dakota W.Va.=West_Virginia D.C.=D_C""".split())
+# These are often something else after a comma: a degree (Jane Roe, MD), a Bible text (the MT), or a word (Yes, Pa.).
+# Without a ZIP code they need one of these cities in front, or a colon after, as in "Peabody, MA: Hendrickson".
+_CITIES = {"MA": "Boston|Cambridge|Springfield|Worcester|Peabody|Salem|Amherst|Northampton|Lowell|Plymouth|South Hamilton",
+           "MD": "Baltimore|Bethesda|Rockville|Annapolis|Frederick|Silver Spring|Lanham|College Park|Gaithersburg",
+           "PA": "Philadelphia|Pittsburgh|Harrisburg|Carlisle|Lancaster|Gettysburg|Scranton|Allentown|Bethlehem|Erie|Hershey|Glenside",
+           "MS": "Jackson|Biloxi|Gulfport|Hattiesburg|Tupelo|Oxford|Vicksburg|Natchez",
+           "MO": "St. Louis|Saint Louis|Kansas City|Springfield|Columbia|Independence|Joplin|Jefferson City",
+           "MT": "Billings|Missoula|Bozeman|Helena|Kalispell|Great Falls|Butte",
+           "LA": "New Orleans|Baton Rouge|Shreveport|Lafayette|Lake Charles|Monroe",
+           "OK": "Oklahoma City|Tulsa|Norman|Stillwater|Edmond|Lawton|Broken Arrow",
+           "PR": "San Juan|Ponce|Bayamon",
+           "HI": "Honolulu|Hilo|Kailua|Kahului|Lihue|Waikiki",
+           "TX": "Dallas|Houston|Austin|San Antonio|Fort Worth|El Paso|Waco|Lubbock|Plano|Tyler"}
+_SOMETIMES = {**{c: c for c in ("MA", "MD", "PA", "MS", "MT", "LA", "OK", "HI", "PR")},
+              "Mass.": "MA", "Md.": "MD", "Pa.": "PA", "Miss.": "MS", "Mo.": "MO", "Tex.": "TX"}
+# After a comma, only when punctuation or nothing follows: these are words, initials (CT Studd) or directions (NE of Egypt) too.
+_WORDS = {"IN", "OR", "ME", "OH", "ID", "CT", "NE"}
+_PLAIN = "MN|WI|NJ|NY|TX|TN|KY|KS|FL|NC|WV|WY|NV|AZ|CA"  # hardly ever anything else, so "in MN" is enough
+_STATE = "|".join(re.escape(k) for k in sorted(_STATES, key=len, reverse=True))
+_WITH_ZIP = re.compile(rf"(?<=[\w.,] )({_STATE}),? (\d{{5}})(?:[-–](\d{{4}}))?(?![\w-]|[.,]\d)")
+_AFTER_CITY = re.compile(rf"((?:[A-Z][\w.'’-]* ){{0,2}}[A-Z][\w'’-]*[a-z][\w'’-]*), ({_STATE})(?!\w|[’'-]\w)(?=(\W*)(\w?))")
+_AFTER_IN = re.compile(rf"(?<=[a-z] )((?:in|from|to|near|across|throughout|outside|of) )({_PLAIN})(?![\w.-])")
+_DIGITS = "oh one two three four five six seven eight nine".split()
+
+
+def _states(s: str) -> str:
+    """State abbreviations as names, only where they're clearly states: "Minneapolis, MN 55402"."""
+    name = lambda code: _STATES[code].replace("_", " ")
+
+    def with_zip(m):
+        return f"{name(m[1])}, " + ", ".join(" ".join(_DIGITS[int(d)] for d in part) for part in m.groups()[1:] if part)
+
+    def after_city(m):
+        city, code, gap, following = m.groups()
+        if code in _SOMETIMES:
+            if not gap.startswith(":") and not re.search(rf"\b(?:{_CITIES[_SOMETIMES[code]]})$", city):
+                return m[0]
+        elif code in _WORDS and following and not re.match(r"[:;,.)]", gap):
+            return m[0]
+        elif code == "NE" and re.search(r"\b(?:Street|Avenue|Road|Drive|Boulevard|Lane|Place|Court|Way|Parkway|Highway|Circle|St|Ave|Rd|Dr|Blvd)$", city):
+            return m[0]  # the northeast part of town
+        # The period of "Minn." is also the end of the sentence when nothing follows.
+        end = "" if not code.endswith(".") or gap.strip() else "." if not following else "," if following.isupper() else ""
+        return f"{city}, {name(code)}{end}"
+
+    s = _WITH_ZIP.sub(with_zip, s)
+    s = _AFTER_CITY.sub(after_city, s)
+    return _AFTER_IN.sub(lambda m: m[1] + name(m[2]), s)
+
+
 def _symbols(s: str) -> str:
     s = re.sub(r"\b(copyright)\s*[(]?[©℗][)]?|[©℗]\s*(copyright)\b", r"\1\2", s, flags=re.I)
     s = re.sub(r"§\s*§", " sections ", s)
@@ -179,6 +241,51 @@ def is_symbol(word: str) -> bool:
     return bool(word) and all(unicodedata.category(c)[0] == "S" or c in "§¶&@%#*†‡•" for c in word if not c.isspace())
 
 
+# A dash that breaks off a thought: an em dash, two hyphens, or a short dash with spaces. Not the ones in 12–15 or 1910—1915.
+_DASH = re.compile(r"(?<=[\w.,;:!?…\"'”’)\]])(?<!\d)\s*(?:—+|(?<!-)--(?!-))\s*(?=[\w\"'“‘(\[$£€])|(?<=\d)\s*—\s*(?=[^\W\d]|[\"'“‘(])|(?<=\S)\s+[–—]\s+(?=[\w\"'“‘(\[$£€])")
+
+
+def _dash(m) -> str:
+    """Written so that the voice makes the most of it. Speech then makes sure the pause is long enough."""
+    return " — " if m.string[m.start() - 1] in ".,;:!?…”\"" else ", — "
+
+
+_LABEL = re.compile(r"(?:(?:chapter|part|book|section|week|day|lesson|appendix|unit|step|session)\s+)?(?:\d{1,3}|[ivxl]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)", re.I)
+_UNFINISHED = re.compile(r"\b(?:a|an|the|of|to|in|on|at|by|for|from|with|and|or|but|is|are|was|be|his|her|our|your|my|their|its|not|who|that|this|you|we|as|can|do|does)$", re.I)
+
+
+def _like_a_title(line: str) -> bool:
+    """Not the first line of a sentence that carries on below."""
+    words = re.findall(r"[^\W\d_][\w'’-]*", line)
+    long = [w for w in words if len(w) >= 4]
+    return bool(words) and not _UNFINISHED.search(line) and (len(words) <= 4 or sum(w[0].isupper() for w in long) >= 0.75 * len(long))
+
+
+def subheads(s: str, marks) -> list[str]:
+    """A sentence, split after each subhead that sits on a line of its own above the text it belongs to.
+
+    In a poem, or a title on two lines, the lines are short, so there a break isn't taken for the end of a subhead.
+    """
+    breaks = [start for start, _, kind in marks if kind != "i" and 0 < start < len(s)]
+    parts, begin = [], 0
+    for at, after in zip(breaks, breaks[1:] + [len(s)]):
+        line, below = s[begin:at].strip(), s[at:after].strip()
+        long = re.findall(r"[^\W\d_][\w'’-]{3,}", line)
+        if line.endswith(":") and len(line) <= 120 and re.match(r"\W*[A-Z0-9]", below) and long \
+                and sum(w[0].isupper() for w in long) >= 0.75 * len(long):  # a title above its subtitle
+            parts.append(line)
+            begin = at
+            continue
+        if len(line) <= 80 and re.match(r"\W*[A-Z0-9]", line) and not re.search(r"[.!?…:;,—–-][\"'”’)\]]*$", line) \
+                and re.match(r"\W*[A-Z0-9]", below) and (
+                _LABEL.fullmatch(line) or _like_a_title(line) and (
+                    len(below) >= 70 or len(breaks) == 1 and len(line.split()) <= 3
+                    and re.search(r"[a-z].*[.!?]\W*$", below) and len(below.split()) >= 5)):
+            parts.append(line)
+            begin = at
+    return parts + [s[begin:].strip()]
+
+
 def spoken(s: str, entries: list[dict]) -> str:
     """What the voice reads, with the listed pronunciations. Those for symbols come first, before symbols are tidied away."""
     for e in entries:
@@ -189,11 +296,13 @@ def spoken(s: str, entries: list[dict]) -> str:
 
 def for_speech(s: str) -> str:
     """What the voice reads. Empty means there is nothing to say (e.g. '* * *')."""
+    s = _states(s)
     s = re.sub(r"([\w.+-]+)@(?=[\w-]+\.\w)", r"\1 at ", s)
     s = _SITE.sub(_site, s)
     s = re.sub(r"https?://(?:www\.)?([^\s/]+)\S*", r"\1", s)
     s = _symbols(s)
     s = re.sub(r"\[\d+\]", "", s)
+    s = _DASH.sub(_dash, s)
     s = re.sub(r"[*_#~`|]+", "", s)
     s = _MONEY.sub(_money, s)
     s = re.sub(r"(?<![\d:])(\d{1,3}):(\d{1,3})(?:[-–](\d{1,3}))?(?![\d:])", _colon, s)

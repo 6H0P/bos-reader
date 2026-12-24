@@ -219,7 +219,7 @@ def test_without_voices_the_library_still_works(tmp_path):
     c = TestClient(create_app(Silent(), tmp_path), base_url="http://localhost", headers={"X-Reader": "1"})
     id = c.post("/api/docs/text", json={"title": "", "text": "Hello there."}).json()["id"]
     assert c.get("/api/voices").json() == [] and c.get(f"/api/docs/{id}").status_code == 200
-    assert c.get(f"/api/docs/{id}/audio/0?voice=q_alistair").status_code == 404
+    assert c.get(f"/api/docs/{id}/audio/0?voice=q_george").status_code == 404
 
 def test_every_voice_has_its_transcript():
     """Without one, a voice drifts out of its accent."""
@@ -227,7 +227,7 @@ def test_every_voice_has_its_transcript():
     from pathlib import Path
     qwen = Path(__file__).parent.parent / "qwen"
     voices = json.loads((qwen / "voices.json").read_text())
-    assert len(voices) == 26 and all(len(v["text"]) > 60 and (qwen / "voices" / v["file"]).exists() for v in voices)
+    assert len(voices) == 33 and all(len(v["text"]) > 60 and (qwen / "voices" / v["file"]).exists() for v in voices)
 
 def test_rename(ctx):
     _, c = ctx

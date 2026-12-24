@@ -84,13 +84,6 @@
   "text": "All LibriVox recordings are in the public domain. For more information or to volunteer, please visit librivox.org."
  },
  {
-  "id": "q_alistair",
-  "name": "Alistair",
-  "group": "British men",
-  "file": "alistair.wav",
-  "text": "The beasts of the field and forest had a lion as their king. He was neither wrathful, cruel, nor tyrannical, but just and gentle as a king could be."
- },
- {
   "id": "q_graham",
   "name": "Graham",
   "group": "British men",
@@ -180,5 +173,61 @@
   "group": "American men",
   "file": "sebastian.wav",
   "text": "Now then, let me tell you how it really happened. It was a bitter night, and I was, I confess, rather afraid. But when the door opened at last, well, I could have laughed out loud!"
+ },
+ {
+  "id": "q_robin",
+  "name": "Robin",
+  "group": "American men",
+  "file": "robin.wav",
+  "text": "This retreat is designed to guide you back to the essence of your being, to the core of your soul, into the heart of your connections."
+ },
+ {
+  "id": "q_quinn",
+  "name": "Quinn",
+  "group": "American women",
+  "file": "quinn.wav",
+  "text": "She is primarily a jazz singer. Though is also a guitarist. Just then, the subway station occupants are rescued."
+ },
+ {
+  "id": "q_george",
+  "name": "George",
+  "group": "British men",
+  "file": "george.wav",
+  "text": "Nobody in the village could say when the old clock had stopped, or why. But on winter evenings, when the wind came down off the hills, some of them swore they could still hear it strike."
+ },
+ {
+  "id": "q_imogen",
+  "name": "Imogen",
+  "group": "British women",
+  "file": "imogen.wav",
+  "text": "These take the shape of a long round arch, with its path high above, and its two ends apparently beyond the horizon. If the red of the second bow falls upon the green of the first, the result is to give a bow with an abnormally wide yellow band, since red and green light when mixed form yellow."
+ },
+ {
+  "id": "q_phoebe",
+  "name": "Phoebe",
+  "group": "British women",
+  "file": "phoebe.wav",
+  "text": "These take the shape of a long round arch, with its path high above, and its two ends apparently beyond the horizon. If the red of the second bow falls upon the green of the first, the result is to give a bow with an abnormally wide yellow band, since red and green light when mixed form yellow."
+ },
+ {
+  "id": "q_isla",
+  "name": "Isla",
+  "group": "British women",
+  "file": "isla.wav",
+  "text": "These take the shape of a long round arch, with its path high above, and its two ends apparently beyond the horizon. If the red of the second bow falls upon the green of the first, the result is to give a bow with an abnormally wide yellow band, since red and green light when mixed form yellow."
+ },
+ {
+  "id": "q_rupert",
+  "name": "Rupert",
+  "group": "British men",
+  "file": "rupert.wav",
+  "text": "These take the shape of a long round arch, with its path high above, and its two ends apparently beyond the horizon. If the red of the second bow falls upon the green of the first, the result is to give a bow with an abnormally wide yellow band, since red and green light when mixed form yellow."
+ },
+ {
+  "id": "q_miles",
+  "name": "Miles",
+  "group": "British men",
+  "file": "miles.wav",
+  "text": "These take the shape of a long round arch, with its path high above, and its two ends apparently beyond the horizon. If the red of the second bow falls upon the green of the first, the result is to give a bow with an abnormally wide yellow band, since red and green light when mixed form yellow."
  }
 ]

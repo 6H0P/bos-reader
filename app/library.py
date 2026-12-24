@@ -151,9 +151,11 @@ class Library:
 
     def sentence(self, doc, idx):
         with self._db() as db:
-            r = db.execute("SELECT text, ends_para FROM sentences WHERE doc=? AND idx=?",
+            r = db.execute("SELECT s.text, s.ends_para, COALESCE(y.style, '') AS style FROM sentences s "
+                           "LEFT JOIN styles y ON y.doc=s.doc AND y.para=s.para WHERE s.doc=? AND s.idx=?",
                            (doc, idx)).fetchone()
-            return dict(r) if r else None
+            marks = db.execute("SELECT start, end, kind FROM marks WHERE doc=? AND idx=? ORDER BY start, kind", (doc, idx))
+            return {**dict(r), "marks": [list(m) for m in marks]} if r else None
 
     def set_title(self, doc, title):
         with self._db() as db:
