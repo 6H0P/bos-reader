@@ -29,8 +29,8 @@ sed -i '' "s|$HOME|/usr/local|g" "$RES"/python/lib/python3.12/_sysconfigdata*.py
 xcrun swiftc -O -swift-version 5 -target arm64-apple-macosx15.0 mac/Reader.swift -o "$APP/Contents/MacOS/BOS Reader"
 xcrun swiftc mac/icon.swift -o "$WORK/icon"
 for n in 16 32 128 256 512; do
-  "$WORK/icon" $n "$WORK/Reader.iconset/icon_${n}x$n.png"
-  "$WORK/icon" $((n*2)) "$WORK/Reader.iconset/icon_${n}x$n@2x.png"
+  "$WORK/icon" mac/icon.svg $n "$WORK/Reader.iconset/icon_${n}x$n.png"
+  "$WORK/icon" mac/icon.svg $((n*2)) "$WORK/Reader.iconset/icon_${n}x$n@2x.png"
 done
 iconutil -c icns "$WORK/Reader.iconset" -o "$RES/Reader.icns"
 cat > "$APP/Contents/Info.plist" <<P
@@ -40,7 +40,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleName</key><string>BOS Reader</string><key>CFBundleDisplayName</key><string>BOS Reader</string>
 <key>CFBundleExecutable</key><string>BOS Reader</string><key>CFBundleIdentifier</key><string>local.bos-reader</string>
 <key>CFBundleIconFile</key><string>Reader</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.7.0</string><key>CFBundleVersion</key><string>28</string>
+<key>CFBundleShortVersionString</key><string>0.7.1</string><key>CFBundleVersion</key><string>29</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string><key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.books</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>

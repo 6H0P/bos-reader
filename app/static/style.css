@@ -31,7 +31,7 @@ button:disabled { opacity: .5; cursor: default; }
   max-width: 720px; margin: 0 auto; padding: 48px 20px; }
 h1 { display: flex; align-items: center; gap: 14px; font-size: 28px; line-height: 1.2; margin: 0; }
 #top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
-.logo { width: 57px; height: 44px; flex: none; }
+.logo { width: 57px; height: 43px; flex: none; }
 .logo > path { fill: var(--accent); }
 h2 { font-size: 18px; margin: 40px 0 8px; }
 /* The box is as tall as its label plus whatever is open, and Import sits at the bottom of it. So when the rest closes, Import ends up beside the label. */
